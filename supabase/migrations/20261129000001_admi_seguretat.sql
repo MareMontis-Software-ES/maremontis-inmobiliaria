@@ -79,6 +79,8 @@ begin
   values (auth.uid(), (select email from auth.users where id = auth.uid()), 'security_changed',
           'Verificació obligatòria: ' || case when p_mfa_required then 'sí' else 'no' end || ' · inactivitat: ' || p_idle_minutes || ' min');
 end $$;
+revoke execute on function public.admi_set_security(boolean, integer) from public, anon;
+grant  execute on function public.admi_set_security(boolean, integer) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 3. Registre d'accessos
