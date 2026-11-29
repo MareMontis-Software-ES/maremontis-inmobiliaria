@@ -40,12 +40,12 @@ supabase/esborrar_dades_prova.sql  esborra les dades d'exemple («DADES DE PROVA
 - Treballar en una branca i obrir un pull request; `main` es publica automàticament.
 
 ## Pendent (veure docs/ESTAT_RESPECTE_PDF.md)
-1. Fitxer AEAT del Model 210 i fitxer NRC del banc (+ comprovació del retorn) — cal l'especificació/exemples.
+1. ~~Fitxer AEAT del Model 210 i fitxer NRC del banc~~ (fet: `src/lib/aeat210.ts`, Impostos → «Model 210 i NRC»; falta una presentació real).
 2. Exportació a comptabilitat: el programa comptable llegia per ODBC (dBase, DSN `DBF_CEIGRUP`, carpeta
    `P:\ADMINISTRACIO\ADMIN`) amb els mateixos noms de camp. Cal generar els `.DBF` des de Supabase
    (procés a l'app d'escriptori o script a part). Importació «Impostos pagament = S» + data de pagament;
    factures d'administració d'inici d'any només de clients no donats de baixa.
-3. Fórmula del Model 210 a validar amb l'assessoria (el PDF aplica dues vegades el tipus de gravamen).
+3. ~~Fórmula del Model 210~~ (confirmada amb fitxers reals: quota = base × tipus, una sola vegada).
 4. Adaptar la importació d'IBI al format real del fitxer.
 5. Enviament de correus directe (sense obrir Outlook) i amb fotos adjuntes. Ja hi ha SMTP configurable (Configuració → Correu sortint)
    i la funció `supabase/functions/admi-felicitacions` (felicitacions automàtiques); falta fer-la servir per a notes i revisions.

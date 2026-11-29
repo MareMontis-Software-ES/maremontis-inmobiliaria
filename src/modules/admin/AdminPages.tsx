@@ -1,12 +1,13 @@
 // Pantalles de manteniment: Contractes, Industrials i Configuració (usuaris, zones, textos de correu).
 // Totes segueixen el mateix patró: llista a l'esquerra, fitxa a la dreta.
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, Check, Download, FileText, Gift, KeyRound, Languages, Mail, MapPin, Plus, Save, Server, ShieldCheck, Trash2, UserPlus, Users, Wrench, X } from "lucide-react";
+import { CalendarDays, Check, Download, FileText, Gift, KeyRound, Landmark, Languages, Mail, MapPin, Plus, Save, Server, ShieldCheck, Trash2, UserPlus, Users, Wrench, X } from "lucide-react";
 import { CheckInput, Empty, Notice, Panel, SelectInput, TextArea, TextInput } from "../../components/ui";
 import { errorText, supabase } from "../../lib/supabase";
 import { useLanguages } from "../../data/settings";
 import { BackupsTab, LanguagesTab, PermissionsTab, YearTab } from "./ConfigTabs";
 import { GreetingsTab, SmtpTab } from "./GreetingsTabs";
+import { Model210ConfigTab } from "./Model210ConfigTab";
 import { CONTRACT_FLAGS, createUser, deleteContractType, emptyNewUser, MIN_PASSWORD, setUserEmail, setUserPassword, deleteIndustrial, emptyContractType, emptyIndustrial, listContractTypes, listIndustrialsFull, listProfiles, listTemplates, listZones,
   saveContractType, saveIndustrial, saveProfile, saveTemplate, saveZone, TEMPLATE_KINDS, TRADES,
   type ContractType, type Industrial, type NewUser, type ProfileRow, type Template } from "../../data/admin";
@@ -148,21 +149,21 @@ export function IndustrialsPage({ canWrite, canDelete }: { canWrite: boolean; ca
 // =====================================================================
 // CONFIGURACIÓ: usuaris, zones, textos de correu, còpia de seguretat
 // =====================================================================
-type ConfigTab = "usuaris" | "permisos" | "any" | "idiomes" | "zones" | "textos" | "felicitacions" | "correu" | "copia";
+type ConfigTab = "usuaris" | "permisos" | "any" | "idiomes" | "zones" | "textos" | "felicitacions" | "correu" | "model210" | "copia";
 export function ConfigPage({ isAdmin }: { isAdmin: boolean }) {
   const [tab, setTab] = useState<ConfigTab>("usuaris");
   return (
     <div className="work-area list-view">
-      <PageHead kicker="ADMINISTRACIÓ" title="Configuració" text={isAdmin ? "Usuaris, permisos per rol, canvi d'any, idiomes, zones, textos dels correus, felicitacions, correu sortint i còpies de seguretat." : "Només els administradors poden canviar la configuració."} />
+      <PageHead kicker="ADMINISTRACIÓ" title="Configuració" text={isAdmin ? "Usuaris, permisos per rol, canvi d'any, idiomes, zones, textos dels correus, felicitacions, correu sortint, dades del Model 210 i còpies de seguretat." : "Només els administradors poden canviar la configuració."} />
       <div className="record-tabs">
         {([["usuaris", "Usuaris", Users], ["permisos", "Permisos per rol", ShieldCheck], ["any", "Canvi d'any", CalendarDays], ["idiomes", "Idiomes", Languages],
-          ["zones", "Zones", MapPin], ["textos", "Textos de correu", Mail], ["felicitacions", "Felicitacions", Gift], ["correu", "Correu sortint", Server], ["copia", "Còpies de seguretat", Download]] as const).map(([id, l, I]) =>
+          ["zones", "Zones", MapPin], ["textos", "Textos de correu", Mail], ["felicitacions", "Felicitacions", Gift], ["correu", "Correu sortint", Server], ["model210", "Model 210 i banc", Landmark], ["copia", "Còpies de seguretat", Download]] as const).map(([id, l, I]) =>
           <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><I size={17} /><span>{l}</span></button>)}
       </div>
       <div className="tab-pad">
         {tab === "usuaris" ? <UsersTab isAdmin={isAdmin} /> : tab === "permisos" ? <PermissionsTab isAdmin={isAdmin} /> : tab === "any" ? <YearTab isAdmin={isAdmin} />
           : tab === "idiomes" ? <LanguagesTab isAdmin={isAdmin} /> : tab === "zones" ? <ZonesTab isAdmin={isAdmin} /> : tab === "textos" ? <TemplatesTab isAdmin={isAdmin} />
-          : tab === "felicitacions" ? <GreetingsTab isAdmin={isAdmin} onEditTexts={() => setTab("textos")} /> : tab === "correu" ? <SmtpTab isAdmin={isAdmin} /> : <BackupsTab isAdmin={isAdmin} />}
+          : tab === "felicitacions" ? <GreetingsTab isAdmin={isAdmin} onEditTexts={() => setTab("textos")} /> : tab === "correu" ? <SmtpTab isAdmin={isAdmin} /> : tab === "model210" ? <Model210ConfigTab isAdmin={isAdmin} /> : <BackupsTab isAdmin={isAdmin} />}
       </div>
     </div>
   );

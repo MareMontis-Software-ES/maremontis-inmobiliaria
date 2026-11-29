@@ -45,22 +45,7 @@ export async function setPaid(taxId: string, paid: boolean, date: string | null)
   if (error) throw error;
 }
 
-/**
- * Model 210 (PDF pàg. 15). El programa actual calcula:
- *   Total de propietaris = núm. propietaris + núm. copropietaris
- *   Quota a pagar = (Quota renda / Total propietaris) * Tipus gravamen / 100
- * Es mostra tal com el PDF; també la part proporcional al % de propietat.
- * ⚠ Cal validar-ho amb l'assessoria abans de presentar res.
- */
-export function model210(t: TaxLine) {
-  const total = Math.max(1, t.owners.length);
-  return t.owners.map(o => ({
-    ...o,
-    total,
-    quota_pdf: Math.round((t.rent_quota / total) * t.tax_rate / 100 * 100) / 100,
-    quota_pct: Math.round(t.rent_quota * o.pct) / 100,
-  }));
-}
+// El Model 210 (declaracions per propietari i fitxers AEAT / NRC) és a src/data/model210.ts.
 
 /**
  * Importació d'IBI des d'un CSV (separador «;» o «,»). Columnes reconegudes (capçalera):
