@@ -6,6 +6,8 @@ import { House } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { currentProfile } from "../data/lookups";
 import { LoginScreen } from "../modules/auth/LoginScreen";
+import { MfaChallengeScreen, MfaRequiredScreen, MySecurityDialog } from "../modules/auth/SecurityScreens";
+import { logAccess, needsMfaCode, securityStatus } from "../data/security";
 import { Shell } from "../modules/layout/Shell";
 import { Dashboard } from "../modules/dashboard/Dashboard";
 import { ClientsPage, type ClientView } from "../modules/clients/ClientsPage";
@@ -31,6 +33,10 @@ export default function App() {
   const [clientView, setClientView] = useState<ClientView>({ mode: "list" });
   const [query, setQuery] = useState("");
   const [perms, setPerms] = useState<Perms | null>(null);
+  // Verificació en dos passos: "code" = cal posar el codi del mòbil; "enroll" = l'empresa l'obliga i l'usuari no la té
+  const [mfa, setMfa] = useState<"checking" | "code" | "enroll" | "ok">("checking");
+  const [idleMinutes, setIdleMinutes] = useState(30);
+  const [mySecurity, setMySecurity] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
@@ -46,11 +52,46 @@ export default function App() {
     }).catch(e => setProfileError(String(e?.message || e)));
   }, [session?.user.id]);
 
+  useEffect(() => {
+    if (!session) { setMfa("checking"); return; }
+    let live = true;
+    (async () => {
+      if (await needsMfaCode()) { if (live) setMfa("code"); return; }
+      const st = await securityStatus().catch(() => null);
+      if (!live) return;
+      if (st) setIdleMinutes(st.idle_minutes);
+      setMfa(st && st.mfa_required && !st.has_factor ? "enroll" : "ok");
+    })();
+    return () => { live = false; };
+  }, [session?.access_token]);
+
+  // Tancar la sessió sola després d'una estona sense fer res (Configuració → Seguretat)
+  useEffect(() => {
+    if (!session || mfa !== "ok") return;
+    let last = Date.now();
+    const bump = () => { last = Date.now(); };
+    const events = ["mousemove", "mousedown", "keydown", "touchstart", "wheel", "scroll"];
+    events.forEach(e => window.addEventListener(e, bump, { passive: true }));
+    const timer = window.setInterval(async () => {
+      if (Date.now() - last < idleMinutes * 60_000) return;
+      window.clearInterval(timer);
+      await logAccess("idle_logout");
+      try { sessionStorage.setItem("admi_idle_logout", "1"); } catch { /* sense emmagatzematge */ }
+      await supabase.auth.signOut();
+    }, 20_000);
+    return () => { events.forEach(e => window.removeEventListener(e, bump)); window.clearInterval(timer); };
+  }, [session?.user.id, mfa, idleMinutes]);
+
+  const logout = async () => { await logAccess("logout"); await supabase.auth.signOut(); setSection("Inici"); };
+
   // Permisos per apartat segons el rol (Configuració → Permisos per rol)
   useEffect(() => { if (profile) permissionsFor(profile.role).then(setPerms).catch(() => setPerms(null)); }, [profile?.role]);
 
   if (!authReady) return <div className="auth-screen"><section className="auth-card"><div className="brand-symbol"><House size={38} /></div><h1>MareMontis</h1><p>Gestió immobiliària</p><span>Comprovant la sessió…</span></section></div>;
   if (!session) return <LoginScreen />;
+  if (mfa === "checking") return <div className="auth-screen"><section className="auth-card"><div className="brand-symbol"><House size={38} /></div><h1>MareMontis</h1><span>Comprovant la sessió…</span></section></div>;
+  if (mfa === "code") return <MfaChallengeScreen email={session.user.email || ""} onLogout={logout} />;
+  if (mfa === "enroll") return <MfaRequiredScreen email={session.user.email || ""} onLogout={logout} />;
 
   const roleCanWrite = profile?.role === "admin" || profile?.role === "oficina";
   const allowed = (s: Section) => !perms || perms[s].view;
@@ -78,7 +119,8 @@ export default function App() {
         if (h.kind === "finca") void openProperty(h.id);
         else if (h.client_id) openClient(h.client_id, h.kind === "matricula" ? "matricules" : h.kind === "client" ? undefined : "conjuge");
       }}
-      onLogout={async () => { await supabase.auth.signOut(); setSection("Inici"); }}>
+      onLogout={logout} onSecurity={() => setMySecurity(true)}>
+      {mySecurity && <MySecurityDialog onClose={() => setMySecurity(false)} />}
       {profileError && <div className="work-area"><Notice kind="error">{profileError}</Notice></div>}
       {!allowed(section) && <div className="work-area"><Notice kind="error">El teu rol no té permís per veure l'apartat «{section}».</Notice></div>}
       <div style={{ display: section === "Clients" ? undefined : "none" }}>

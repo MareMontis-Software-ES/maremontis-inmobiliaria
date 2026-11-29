@@ -190,8 +190,10 @@ function ServiceNotes({ incident, prop, inds, people, canWrite, userId, onChange
       <h3>Feina a fer</h3><div class="box">${e(n.description)}</div>
       ${n.notice_text ? `<h3>Nota d'avís</h3><div class="box" style="min-height:40px">${e(n.notice_text)}</div>` : ""}
       <p class="small">Sense facturació associada. Si us plau, aviseu quan la feina estigui feta.</p>
-      <button onclick="print()">Imprimir / Desar com a PDF</button></body></html>`);
-    w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
+      <button id="print-btn">Imprimir / Desar com a PDF</button></body></html>`);
+    w.document.close();
+    // Sense codi dins la finestra (la política de seguretat no permet scripts escrits a mà)
+    w.document.getElementById("print-btn")?.addEventListener("click", () => w.print()); w.focus(); setTimeout(() => w.print(), 300);
   }
 
   return (

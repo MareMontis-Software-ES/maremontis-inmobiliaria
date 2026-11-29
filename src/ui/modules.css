@@ -572,3 +572,16 @@
 .m210-step{border:1px solid #e4ddcf;border-radius:8px;padding:12px 14px;background:#fffdf7}
 .m210-step h3{display:flex;align-items:center;gap:7px;margin:0 0 6px;font-size:14px;color:#174c40}
 .txt-ok{color:#2c7a4b;display:inline-flex;align-items:center;gap:4px}
+
+/* --- Seguretat: verificació en dos passos i registre d'accessos --- */
+.auth-card.wide{width:min(100%,520px)}
+.mfa-code{font-size:22px;letter-spacing:6px;text-align:center}
+.mfa-steps{display:grid;gap:10px}
+.mfa-steps ol{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px}
+.mfa-qr{display:grid;justify-items:center;gap:6px;padding:10px;background:#fff;border:1px solid var(--line);border-radius:8px}
+.mfa-qr code{word-break:break-all;font-size:12px}
+.mfa-mine{display:grid;gap:10px;justify-items:start}
+.mfa-mine>.notice,.mfa-mine>form{justify-self:stretch}
+.mfa-dialog{width:min(100%,520px)}
+.table-scroll{overflow:auto;max-height:520px}
+.mini-table tr.row-warn td{background:#fff4d6}

@@ -33,6 +33,10 @@ supabase/esborrar_dades_prova.sql  esborra les dades d'exemple («DADES DE PROVA
   (o «(exemple)» al nom) i s'esborren amb `supabase/esborrar_dades_prova.sql`.
 - Seguretat: RLS activat a totes les taules; rols a `admi_users.role` (`admin` / `oficina` / `consulta`).
   No desactivar RLS ni fer públiques les taules. Mai posar la clau `service_role` al codi.
+  `app_role()` només dona permisos amb sessió `aal2` si l'usuari té verificació en dos passos (o si és obligatòria);
+  els usuaris nous creats fora de Configuració → Usuaris entren inactius. El rol `anon` no té permisos a cap taula.
+  Registre d'accessos a `admi_access_log` (només s'hi escriu amb `admi_log_access`). Cabeceres de seguretat i CSP
+  a `vercel.json`: si s'afegeix un servei extern (fonts, imatges, API), cal afegir-lo a la CSP.
 - Les finques i els clients **no s'esborren**: es donen de baixa (cal l'històric per al Model 210 de l'any següent).
   El núm. d'administració (= armari de claus) queda lliure en donar de baixa una finca.
 - Canvis a la base de dades: nova migració a `supabase/migrations/` i aplicar-la a Supabase (SQL Editor o CLI).
