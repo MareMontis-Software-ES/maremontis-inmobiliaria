@@ -1,14 +1,15 @@
 // Pantalles de manteniment: Contractes, Industrials i Configuració (usuaris, zones, textos de correu).
 // Totes segueixen el mateix patró: llista a l'esquerra, fitxa a la dreta.
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, Check, Download, FileText, Gift, KeyRound, Landmark, Languages, Mail, MapPin, Plus, Save, Server, ShieldCheck, Trash2, UserPlus, Users, Wrench, X } from "lucide-react";
+import { CalendarDays, Check, Download, FileText, Gift, KeyRound, Landmark, Languages, Mail, MapPin, Plus, Save, Server, ShieldCheck, Smartphone, Trash2, UserPlus, Users, Wrench, X } from "lucide-react";
 import { CheckInput, Empty, Notice, Panel, SelectInput, TextArea, TextInput } from "../../components/ui";
 import { errorText, supabase } from "../../lib/supabase";
 import { useLanguages } from "../../data/settings";
 import { BackupsTab, LanguagesTab, PermissionsTab, YearTab } from "./ConfigTabs";
+import { SecurityTab } from "../auth/SecurityScreens";
 import { GreetingsTab, SmtpTab } from "./GreetingsTabs";
 import { Model210ConfigTab } from "./Model210ConfigTab";
-import { CONTRACT_FLAGS, createUser, deleteContractType, emptyNewUser, MIN_PASSWORD, setUserEmail, setUserPassword, deleteIndustrial, emptyContractType, emptyIndustrial, listContractTypes, listIndustrialsFull, listProfiles, listTemplates, listZones,
+import { CONTRACT_FLAGS, createUser, resetUserMfa, deleteContractType, emptyNewUser, MIN_PASSWORD, setUserEmail, setUserPassword, deleteIndustrial, emptyContractType, emptyIndustrial, listContractTypes, listIndustrialsFull, listProfiles, listTemplates, listZones,
   saveContractType, saveIndustrial, saveProfile, saveTemplate, saveZone, TEMPLATE_KINDS, TRADES,
   type ContractType, type Industrial, type NewUser, type ProfileRow, type Template } from "../../data/admin";
 
@@ -149,21 +150,21 @@ export function IndustrialsPage({ canWrite, canDelete }: { canWrite: boolean; ca
 // =====================================================================
 // CONFIGURACIÓ: usuaris, zones, textos de correu, còpia de seguretat
 // =====================================================================
-type ConfigTab = "usuaris" | "permisos" | "any" | "idiomes" | "zones" | "textos" | "felicitacions" | "correu" | "model210" | "copia";
+type ConfigTab = "seguretat" | "usuaris" | "permisos" | "any" | "idiomes" | "zones" | "textos" | "felicitacions" | "correu" | "model210" | "copia";
 export function ConfigPage({ isAdmin }: { isAdmin: boolean }) {
   const [tab, setTab] = useState<ConfigTab>("usuaris");
   return (
     <div className="work-area list-view">
-      <PageHead kicker="ADMINISTRACIÓ" title="Configuració" text={isAdmin ? "Usuaris, permisos per rol, canvi d'any, idiomes, zones, textos dels correus, felicitacions, correu sortint, dades del Model 210 i còpies de seguretat." : "Només els administradors poden canviar la configuració."} />
+      <PageHead kicker="ADMINISTRACIÓ" title="Configuració" text={isAdmin ? "Usuaris, permisos per rol, canvi d'any, idiomes, zones, textos dels correus, felicitacions, correu sortint, dades del Model 210, còpies de seguretat i seguretat (verificació en dos passos i registre d'accessos)." : "Només els administradors poden canviar la configuració."} />
       <div className="record-tabs">
         {([["usuaris", "Usuaris", Users], ["permisos", "Permisos per rol", ShieldCheck], ["any", "Canvi d'any", CalendarDays], ["idiomes", "Idiomes", Languages],
-          ["zones", "Zones", MapPin], ["textos", "Textos de correu", Mail], ["felicitacions", "Felicitacions", Gift], ["correu", "Correu sortint", Server], ["model210", "Model 210 i banc", Landmark], ["copia", "Còpies de seguretat", Download]] as const).map(([id, l, I]) =>
+          ["zones", "Zones", MapPin], ["textos", "Textos de correu", Mail], ["felicitacions", "Felicitacions", Gift], ["correu", "Correu sortint", Server], ["model210", "Model 210 i banc", Landmark], ["copia", "Còpies de seguretat", Download], ["seguretat", "Seguretat", ShieldCheck]] as const).map(([id, l, I]) =>
           <button key={id} className={tab === id ? "selected" : ""} onClick={() => setTab(id)}><I size={17} /><span>{l}</span></button>)}
       </div>
       <div className="tab-pad">
         {tab === "usuaris" ? <UsersTab isAdmin={isAdmin} /> : tab === "permisos" ? <PermissionsTab isAdmin={isAdmin} /> : tab === "any" ? <YearTab isAdmin={isAdmin} />
           : tab === "idiomes" ? <LanguagesTab isAdmin={isAdmin} /> : tab === "zones" ? <ZonesTab isAdmin={isAdmin} /> : tab === "textos" ? <TemplatesTab isAdmin={isAdmin} />
-          : tab === "felicitacions" ? <GreetingsTab isAdmin={isAdmin} onEditTexts={() => setTab("textos")} /> : tab === "correu" ? <SmtpTab isAdmin={isAdmin} /> : tab === "model210" ? <Model210ConfigTab isAdmin={isAdmin} /> : <BackupsTab isAdmin={isAdmin} />}
+          : tab === "felicitacions" ? <GreetingsTab isAdmin={isAdmin} onEditTexts={() => setTab("textos")} /> : tab === "correu" ? <SmtpTab isAdmin={isAdmin} /> : tab === "model210" ? <Model210ConfigTab isAdmin={isAdmin} /> : tab === "seguretat" ? <SecurityTab isAdmin={isAdmin} /> : <BackupsTab isAdmin={isAdmin} />}
       </div>
     </div>
   );
@@ -234,6 +235,8 @@ function UsersTab({ isAdmin }: { isAdmin: boolean }) {
               <button className="outline-btn small" disabled={busy} onClick={() => run(async () => { await saveProfile(p, saved[p.id]); return "Desat: " + (p.full_name || p.email); })}><Check size={13} /> Desar</button>
               <button className="outline-btn small" title="Canviar la contrasenya" onClick={() => { setEdit({ id: p.id, kind: "password", value: "" }); setNu(null); }}><KeyRound size={13} /> Contrasenya</button>
               <button className="outline-btn small" title="Canviar l'e-mail per entrar" onClick={() => { setEdit({ id: p.id, kind: "email", value: p.email }); setNu(null); }}><Mail size={13} /> E-mail</button>
+              {p.id !== me && <button className="outline-btn small" title="Si ha perdut el mòbil: treu-li la verificació en dos passos perquè la torni a activar" disabled={busy}
+                onClick={() => window.confirm(`Treure la verificació en dos passos a ${p.full_name || p.email}? Fes-ho només si ha perdut o canviat el mòbil.`) && run(() => resetUserMfa(p.id))}><Smartphone size={13} /> Treure verificació</button>}
             </>}</td>
           </tr>))}
         </tbody>

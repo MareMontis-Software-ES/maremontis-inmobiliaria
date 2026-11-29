@@ -10,12 +10,29 @@ import nodemailer from "npm:nodemailer@6.9.16";
 type Row = Record<string, any>;
 const KINDS = ["felicitacio_aniversari", "felicitacio_nadal"];
 const BATCH = 40;
-const cors = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-};
+// Només s'accepten crides des de les adreces del programa (web publicada, proves de Vercel, ordinador local
+// i app d'escriptori). Per a una altra empresa amb un altre domini: secret ADMI_ALLOWED_ORIGINS
+// (adreces separades per comes). Les crides sense «Origin» (planificador del servidor) no es veuen afectades.
+const ORIGINS = (Deno.env.get("ADMI_ALLOWED_ORIGINS") || "https://maremontis-inmobiliaria.vercel.app")
+  .split(",").map(s => s.trim()).filter(Boolean);
+function originOk(o: string | null): boolean {
+  if (!o) return true;
+  return ORIGINS.includes(o) || o === "null" || o === "file://"
+    || /^https:\/\/maremontis-inmobiliaria(-[a-z0-9-]+)?\.vercel\.app$/.test(o)
+    || /^http:\/\/(localhost|127\.0\.0\.1):5173$/.test(o);
+}
+let cors: Record<string, string> = {};
+function setCors(req: Request) {
+  const o = req.headers.get("Origin");
+  cors = {
+    "Access-Control-Allow-Origin": o && originOk(o) ? o : ORIGINS[0],
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 const reply = (status: number, body: Row) =>
-  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+  new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -143,7 +160,10 @@ async function runTest(p: Row) {
 }
 
 Deno.serve(async req => {
+  setCors(req);
+  if (!originOk(req.headers.get("Origin"))) return reply(403, { message: "Origen no permès" });
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return reply(405, { message: "Mètode no permès" });
   try {
     const p: Row = await req.json().catch(() => ({}));
     const secret = req.headers.get("x-cron-secret");
@@ -152,6 +172,7 @@ Deno.serve(async req => {
     if (p.mode === "test" && typeof p.email === "string" && p.email.includes("@") && await isAdmin(req)) return reply(200, await runTest(p));
     return reply(403, { message: "No autoritzat" });
   } catch (e) {
-    return reply(500, { message: String((e as Error).message || e) });
+    console.error(e);
+    return reply(500, { message: "Error intern del servidor. Torna-ho a provar; si continua, avisa l'administrador." });
   }
 });

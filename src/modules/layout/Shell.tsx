@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, BarChart3, Bell, Building2, CalendarDays, ChevronDown, ChevronRight, CircleHelp, FileText, House, KeyRound, Landmark, LogOut, Settings, UserRound, Users, Wrench } from "lucide-react";
+import { AlertTriangle, BarChart3, Bell, Building2, CalendarDays, ChevronDown, ChevronRight, CircleHelp, FileText, House, KeyRound, Landmark, LogOut, Settings, ShieldCheck, UserRound, Users, Wrench } from "lucide-react";
 import type { Profile, Section } from "../../types";
 import type { SearchHit } from "../../data/search";
 import { GlobalSearch } from "./GlobalSearch";
@@ -34,11 +34,12 @@ interface Props {
   onSearch: (q: string) => void;
   onPick: (h: SearchHit) => void;
   onLogout: () => void;
+  onSecurity: () => void;
   children: ReactNode;
 }
 
 // Bloc d'usuari de la capçalera: en clicar-lo s'obre un menú amb «Tancar sessió»
-function UserMenu({ profile, email, onLogout }: { profile: Profile | null; email: string; onLogout: () => void }) {
+function UserMenu({ profile, email, onLogout, onSecurity }: { profile: Profile | null; email: string; onLogout: () => void; onSecurity: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -58,6 +59,7 @@ function UserMenu({ profile, email, onLogout }: { profile: Profile | null; email
       {open && (
         <div className="user-dropdown" role="menu">
           <div className="user-dropdown-head"><strong>{profile?.full_name || email}</strong><small>{email}</small></div>
+          <button role="menuitem" onClick={() => { setOpen(false); onSecurity(); }}><ShieldCheck size={16} />La meva seguretat</button>
           <button role="menuitem" onClick={() => { setOpen(false); onLogout(); }}><LogOut size={16} />Tancar sessió</button>
         </div>
       )}
@@ -65,7 +67,7 @@ function UserMenu({ profile, email, onLogout }: { profile: Profile | null; email
   );
 }
 
-export function Shell({ section, crumb, visible, profile, email, onNavigate, onSearch, onPick, onLogout, children }: Props) {
+export function Shell({ section, crumb, visible, profile, email, onNavigate, onSearch, onPick, onLogout, onSecurity, children }: Props) {
   const [help, setHelp] = useState(false);
   return (
     <div className="app-shell">
@@ -88,7 +90,7 @@ export function Shell({ section, crumb, visible, profile, email, onNavigate, onS
           <GlobalSearch onPick={onPick} onSearchClients={onSearch} />
           <div className="top-actions">
             <button className="help-button" aria-label="Ajuda" title="Ajuda: modus d'ús del programa" onClick={() => setHelp(true)}><CircleHelp size={26} /></button>
-            <UserMenu profile={profile} email={email} onLogout={onLogout} />
+            <UserMenu profile={profile} email={email} onLogout={onLogout} onSecurity={onSecurity} />
           </div>
         </div>
         {children}
