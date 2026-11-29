@@ -1,13 +1,14 @@
 // Impostos (menú): resum de l'exercici per a totes les finques, marcar pagats,
 // llistat del Model 210 i importació de fitxers d'IBI.
 // Equival a «RENDA / Opcions Patrimonis» del programa antic (PDF pàg. 10).
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileText, Landmark, Upload } from "lucide-react";
 import { Empty, Notice, Panel } from "../../components/ui";
 import { ExportButtons } from "../../components/ExportButtons";
 import { errorText } from "../../lib/supabase";
 import { fmtDate, todayISO } from "../../lib/format";
-import { importIbi, listTaxYear, model210, setPaid, type TaxLine } from "../../data/taxes";
+import { importIbi, listTaxYear, setPaid, type TaxLine } from "../../data/taxes";
+import { Model210Tab } from "./Model210Tab";
 import { getWorkingYear } from "../../data/settings";
 
 const eur = (n: number) => n.toLocaleString("ca-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,7 +34,11 @@ export function TaxesPage({ canWrite, onOpenProperty }: { canWrite: boolean; onO
       (!from || ln >= from.toUpperCase()) && (!to || ln <= to.toUpperCase() + "￿");
   });
   const tot = list.reduce((a, r) => ({ cad: a.cad + r.cadastral_value, ibi: a.ibi + r.ibi_quota, base: a.base + r.taxable_base, quota: a.quota + r.rent_quota }), { cad: 0, ibi: 0, base: 0, quota: 0 });
-  const m210 = list.filter(r => r.tax_id).flatMap(r => model210(r).map(o => ({ r, o })));
+  const m210Filter = useCallback((r: { zone: number | null; paid: boolean; last_name: string }) => {
+    const ln = r.last_name.toUpperCase();
+    return (!zone || String(r.zone) === zone) && (paid === "" || paid === "sense" || String(r.paid) === paid) &&
+      (!from || ln >= from.toUpperCase()) && (!to || ln <= to.toUpperCase() + "\uffff");
+  }, [zone, paid, from, to]);
   const taxFilters = [zone ? `Zona ${zone}` : "Totes les zones", paid === "true" ? "Pagats" : paid === "false" ? "Pendents" : paid === "sense" ? "Sense dades de l'any" : "",
     from || to ? `Cognoms ${from || "…"} – ${to || "…"}` : ""].filter(Boolean).join(" · ");
 
@@ -60,7 +65,7 @@ export function TaxesPage({ canWrite, onOpenProperty }: { canWrite: boolean; onO
       </div>
       {error && <Notice kind="error">{error}</Notice>}{ok && <Notice kind="ok">{ok}</Notice>}
       <div className="record-tabs">
-        {([["exercici", "Resum de l'exercici", Landmark], ["m210", "Llistat M-210 Renda", FileText], ["ibi", "Importar IBI", Upload]] as const).map(([k, l, I]) =>
+        {([["exercici", "Resum de l'exercici", Landmark], ["m210", "Model 210 i NRC", FileText], ["ibi", "Importar IBI", Upload]] as const).map(([k, l, I]) =>
           <button key={k} className={tab === k ? "selected" : ""} onClick={() => setTab(k)}><I size={16} /><span>{l}</span></button>)}
       </div>
 
@@ -70,13 +75,9 @@ export function TaxesPage({ canWrite, onOpenProperty }: { canWrite: boolean; onO
           <select className="filter-input small" value={paid} onChange={e => setPaidF(e.target.value)}><option value="">Pagats i pendents</option><option value="true">Pagats</option><option value="false">Pendents</option><option value="sense">Sense dades de l'any</option></select>
           <input className="filter-input small" placeholder="Cognom inicial" value={from} onChange={e => setFrom(e.target.value)} />
           <input className="filter-input small" placeholder="Cognom final" value={to} onChange={e => setTo(e.target.value)} />
-          {tab === "exercici"
-            ? <ExportButtons disabled={!list.length} table={() => ({ fileName: `impostos-${year}`, title: `Impostos de l'exercici ${year}`, subtitle: taxFilters,
+          {tab === "exercici" && <ExportButtons disabled={!list.length} table={() => ({ fileName: `impostos-${year}`, title: `Impostos de l'exercici ${year}`, subtitle: taxFilters,
                 head: ["Núm. adm.", "Finca", "Titular", "NIF", "Ref. cadastral", "Valor cadastral", "% revalorització", "Base imposable", "Tipus %", "Quota renda", "Quota IBI", "Pagat", "Data pagament", "Estat"],
-                rows: list.map(r => [r.admin_number, r.finca, r.owners[0]?.name, r.owners[0]?.nif, r.cadastral_ref, eur(r.cadastral_value), r.revaluation_pct, eur(r.taxable_base), r.tax_rate, eur(r.rent_quota), eur(r.ibi_quota), r.paid ? "S" : "N", fmtDate(r.paid_date), r.status === "baixa" ? "Baixa " + fmtDate(r.baixa_date) : "Activa"]) })} />
-            : <ExportButtons disabled={!m210.length} table={() => ({ fileName: `model210-${year}`, title: `Llistat Model 210 · ${year}`, subtitle: taxFilters,
-                head: ["Núm. adm.", "Finca", "Titular", "NIF/NIE", "% propietat", "Total propietaris", "Base imposable", "Quota renda finca", "Tipus %", "Quota a pagar (fórmula actual)", "Quota per % propietat"],
-                rows: m210.map(({ r, o }) => [r.admin_number, r.finca, o.name, o.nif, o.pct, o.total, eur(r.taxable_base), eur(r.rent_quota), r.tax_rate, eur(o.quota_pdf), eur(o.quota_pct)]) })} />}
+                rows: list.map(r => [r.admin_number, r.finca, r.owners[0]?.name, r.owners[0]?.nif, r.cadastral_ref, eur(r.cadastral_value), r.revaluation_pct, eur(r.taxable_base), r.tax_rate, eur(r.rent_quota), eur(r.ibi_quota), r.paid ? "S" : "N", fmtDate(r.paid_date), r.status === "baixa" ? "Baixa " + fmtDate(r.baixa_date) : "Activa"]) })} />}
         </div>
       )}
 
@@ -104,23 +105,7 @@ export function TaxesPage({ canWrite, onOpenProperty }: { canWrite: boolean; onO
         </section>
       )}
 
-      {tab === "m210" && (
-        <section className="data-panel">
-          <Notice>El càlcul de la «quota a pagar» reprodueix la fórmula que fa servir el programa actual segons el PDF: <code>(Quota renda / Total propietaris) × Tipus gravamen / 100</code>. Al costat es mostra la part proporcional al % de propietat. <strong>Cal validar-ho amb l'assessoria</strong> abans de generar el fitxer de l'AEAT.</Notice>
-          {!rows ? <Empty>Carregant…</Empty> : (
-            <table className="mini-table">
-              <thead><tr><th>Adm.</th><th>Finca</th><th>Titular</th><th>NIF/NIE</th><th className="num">%</th><th className="num">Total prop.</th><th className="num">Quota renda finca</th><th className="num">Quota a pagar (actual)</th><th className="num">Per % propietat</th></tr></thead>
-              <tbody>
-                {m210.map(({ r, o }, i) => (
-                  <tr key={r.property_id + i} className="no-hover"><td>{r.admin_number}</td><td className="wrap">{r.finca}</td><td>{o.name}</td><td>{o.nif || <span className="txt-warn">falta NIF</span>}</td>
-                    <td className="num">{o.pct}</td><td className="num">{o.total}</td><td className="num">{eur(r.rent_quota)}</td><td className="num">{eur(o.quota_pdf)}</td><td className="num">{eur(o.quota_pct)}</td></tr>))}
-                {!m210.length && <tr className="no-hover"><td colSpan={9} className="table-empty">No hi ha impostos de {year} amb aquest filtre.</td></tr>}
-              </tbody>
-            </table>
-          )}
-          <p className="hint pad">Pendent: fitxer «rebutddmmyyyy.txt» per a l'AEAT i fitxer NRC del banc (i comprovació del retorn), quan tinguem la definició exacta dels formats.</p>
-        </section>
-      )}
+      {tab === "m210" && <Model210Tab year={year} canWrite={canWrite} filter={m210Filter} subtitle={taxFilters} onChanged={() => void load()} />}
 
       {tab === "ibi" && (
         <Panel title={`Importar fitxer d'IBI a l'exercici ${year}`} icon={Upload}>
