@@ -600,3 +600,9 @@
 .auth-card .pw-wrap{width:100%}
 .open-tab-label:only-child{padding-right:12px}
 .h3-actions .add-small:disabled{opacity:.45;cursor:default}
+
+/* Capçaleres d'apartat més estretes (sense frase explicativa) */
+.list-view,.clients-tabs-host .list-view{padding-top:10px}
+.page-title{align-items:center;margin-bottom:10px;gap:12px}
+.page-title small{font-size:9px}
+.page-title h1{font-size:22px;margin:2px 0 0}

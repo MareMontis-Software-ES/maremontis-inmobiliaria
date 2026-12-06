@@ -14,7 +14,7 @@ import { CONTRACT_FLAGS, createUser, resetUserMfa, deleteContractType, emptyNewU
   type ContractType, type Industrial, type NewUser, type ProfileRow, type Template } from "../../data/admin";
 
 function PageHead({ kicker, title, text, action }: { kicker: string; title: string; text: string; action?: ReactNode }) {
-  return <div className="page-title"><div><small>{kicker}</small><h1>{title}</h1><p>{text}</p></div>{action}</div>;
+  return <div className="page-title"><div><small>{kicker}</small><h1>{title}</h1></div>{action}</div>;
 }
 
 // =====================================================================
