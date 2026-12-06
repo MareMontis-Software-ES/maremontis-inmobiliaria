@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { House } from "lucide-react";
-import { supabase } from "../lib/supabase";
+import { recovery, supabase } from "../lib/supabase";
 import { currentProfile } from "../data/lookups";
-import { LoginScreen } from "../modules/auth/LoginScreen";
+import { LoginScreen, NewPasswordScreen } from "../modules/auth/LoginScreen";
 import { MfaChallengeScreen, MfaRequiredScreen, MySecurityDialog } from "../modules/auth/SecurityScreens";
 import { logAccess, needsMfaCode, securityStatus } from "../data/security";
 import { Shell } from "../modules/layout/Shell";
@@ -37,10 +37,19 @@ export default function App() {
   const [mfa, setMfa] = useState<"checking" | "code" | "enroll" | "ok">("checking");
   const [idleMinutes, setIdleMinutes] = useState(30);
   const [mySecurity, setMySecurity] = useState(false);
+  // S'ha entrat amb l'enllaç de «He oblidat la contrasenya»: cal posar-ne una de nova
+  const [recovering, setRecovering] = useState(recovery.pending);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => { setSession(s); setAuthReady(true); });
+    supabase.auth.getSession().then(({ data }) => {
+      if (!data.session) { recovery.clear(); setRecovering(false); }
+      setSession(data.session); setAuthReady(true);
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === "PASSWORD_RECOVERY") { recovery.set(); setRecovering(true); }
+      if (e === "SIGNED_OUT") { recovery.clear(); setRecovering(false); }
+      setSession(s); setAuthReady(true);
+    });
     return () => subscription.unsubscribe();
   }, []);
 
@@ -91,6 +100,8 @@ export default function App() {
   if (!session) return <LoginScreen />;
   if (mfa === "checking") return <div className="auth-screen"><section className="auth-card"><div className="brand-symbol"><House size={38} /></div><h1>MareMontis</h1><span>Comprovant la sessió…</span></section></div>;
   if (mfa === "code") return <MfaChallengeScreen email={session.user.email || ""} onLogout={logout} />;
+  if (recovering) return <NewPasswordScreen email={session.user.email || ""} onLogout={logout}
+    onDone={() => { recovery.clear(); setRecovering(false); }} />;
   if (mfa === "enroll") return <MfaRequiredScreen email={session.user.email || ""} onLogout={logout} />;
 
   const roleCanWrite = profile?.role === "admin" || profile?.role === "oficina";
