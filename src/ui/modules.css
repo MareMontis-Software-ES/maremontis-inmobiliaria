@@ -629,3 +629,9 @@
 .bottom-bar.at-top>div{align-items:center;flex-wrap:wrap}
 .client-fitxa .tab-actions:not(.inline){top:var(--ficha-h,0px);bottom:auto;margin-top:0;margin-bottom:10px;z-index:14;align-items:center;padding:6px 10px}
 .record-actions .add-small{padding:7px 11px;font-size:12px}
+
+/* Revisions (menú): barra de dalt amb Tornar curt + apartats de la casa + Nova revisió */
+.case-topbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.case-topbar .back-btn{margin-bottom:0}
+.case-topbar .back-btn.short{padding:6px 10px;width:auto;flex:none}
+.case-topbar .sub-tabs{margin-top:0;flex:1 1 auto;border-bottom:0}
