@@ -3,7 +3,7 @@
 //    passar al calendari o per correu, i històric de completades de 6 mesos.
 //  · Claus (PDF pàg. 7 + PDF 2): totes les claus que són fora, retorns i alerta de fora de termini.
 import { useEffect, useMemo, useState } from "react";
-import { Bell, CalendarPlus, Check, KeyRound, Mail, Pencil, Plus, RotateCcw, Save, X } from "lucide-react";
+import { Bell, CalendarPlus, Check, KeyRound, Mail, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
 import { Empty, Notice, Panel, TextArea, TextInput } from "../../components/ui";
 import { SearchSelect } from "../../components/SearchSelect";
 import { ExportButtons } from "../../components/ExportButtons";
@@ -11,7 +11,7 @@ import { errorText } from "../../lib/supabase";
 import { addDaysISO, fmtDate, todayISO } from "../../lib/format";
 import { completeAlert, createAlert, updateAlert } from "../../data/alerts";
 import { alertsToIcs, downloadText, listAllAlerts, listAllKeys, propertyPickList, type AlertRow, type KeyRow, type PropertyPick } from "../../data/global";
-import { clientPickList, createKeyMove, listIndustrials, returnKey, updateKeyMove } from "../../data/finques";
+import { clientPickList, createKeyMove, deleteKeyMove, listIndustrials, returnKey, updateKeyMove } from "../../data/finques";
 
 const TYPE_LABEL: Record<string, string> = { manual: "Manual", caducitat_document: "Document", naixement: "Aniversari", claus: "Claus", venciment: "Venciment" };
 
@@ -108,7 +108,7 @@ export function AlertsPage({ canWrite, userId, onOpenClient }: { canWrite: boole
 }
 
 // =====================================================================
-export function KeysPage({ canWrite, userId, onOpenClient }: { canWrite: boolean; userId?: string; onOpenClient: (id: string) => void }) {
+export function KeysPage({ canWrite, canDelete, userId, onOpenClient }: { canWrite: boolean; canDelete: boolean; userId?: string; onOpenClient: (id: string) => void }) {
   const [rows, setRows] = useState<KeyRow[] | null>(null);
   const [filter, setFilter] = useState<"fora" | "termini" | "totes">("fora");
   const [q, setQ] = useState("");
@@ -134,6 +134,10 @@ export function KeysPage({ canWrite, userId, onOpenClient }: { canWrite: boolean
   async function run(fn: () => Promise<void>) { setError(""); try { await fn(); await load(); } catch (e) { setError(errorText(e)); } }
   const sel = (rows || []).find(k => k.id === selId) || null;
   const startEdit = (k: KeyRow) => { setEd({ property_id: k.property_id, delivered_at: k.delivered_at, industrial_id: k.industrial_id, delivered_to: k.delivered_to_other, reason: k.reason, observations: k.observations, expected_return: k.expected_return }); setEditing(true); };
+  const removeSel = (k: KeyRow) => {
+    if (!window.confirm(`Eliminar l'entrega de la clau ${k.admin_number ?? ""} (${fmtDate(k.delivered_at)})?`)) return;
+    void run(async () => { await deleteKeyMove(k.id); setSelId(null); setEditing(false); });
+  };
   const out = (rows || []).filter(k => !k.returned_at).length, late = (rows || []).filter(k => k.overdue).length;
 
   return (
@@ -195,7 +199,13 @@ export function KeysPage({ canWrite, userId, onOpenClient }: { canWrite: boolean
       <div className="inc-detail">
         {!sel ? <Panel title="Dades de l'entrega" icon={KeyRound}><Empty>Selecciona una entrega de la llista{canWrite ? " o prem «Nova entrega»" : ""}.</Empty></Panel> : (
           <Panel title="Dades de l'entrega" icon={KeyRound}
-            action={canWrite && !editing && <span className="h3-actions"><button className="add-small" onClick={() => startEdit(sel)}><Pencil size={13} /> Modificar</button></span>}>
+            action={canWrite && <span className="h3-actions">
+              {/* Sempre visibles i al mateix lloc; s'activen segons el que s'està fent */}
+              <button className="add-small" disabled={editing} onClick={() => startEdit(sel)}><Pencil size={13} /> Modificar</button>
+              <button className="add-small" disabled={!editing || (!ed.industrial_id && !ed.delivered_to.trim())} onClick={() => run(async () => { await updateKeyMove(sel.id, ed); setEditing(false); })}><Save size={13} /> Gravar</button>
+              <button className="add-small alt" disabled={!editing} onClick={() => { setEditing(false); setError(""); }}><X size={13} /> Cancel·lar</button>
+              <button className="add-small danger" disabled={editing || !canDelete} onClick={() => removeSel(sel)}><Trash2 size={13} /> Eliminar</button>
+            </span>}>
             <div className="form-grid">
               <TextInput label="Finca" value={`${sel.admin_number ?? ""} · ${sel.finca}`} readOnly />
               <TextInput label="Client" value={sel.client_name || "—"} readOnly />
@@ -213,12 +223,6 @@ export function KeysPage({ canWrite, userId, onOpenClient }: { canWrite: boolean
                 <textarea rows={3} value={editing ? ed.observations : sel.observations} readOnly={!editing} onChange={e => setEd({ ...ed, observations: e.target.value })} /></label>
             </div>
             {!editing && sel.client_id && <button className="link-btn" onClick={() => onOpenClient(sel.client_id!)}>Obrir la fitxa del client {sel.client_name}</button>}
-            {editing && (
-              <div className="tab-actions inline">
-                <button className="save-btn" disabled={!ed.industrial_id && !ed.delivered_to.trim()} onClick={() => run(async () => { await updateKeyMove(sel.id, ed); setEditing(false); })}><Save size={16} /> Gravar</button>
-                <button className="cancel-btn" onClick={() => { setEditing(false); setError(""); }}><X size={16} /> Cancel·lar</button>
-              </div>
-            )}
           </Panel>
         )}
       </div>
