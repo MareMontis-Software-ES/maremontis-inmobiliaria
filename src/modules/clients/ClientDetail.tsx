@@ -5,6 +5,7 @@
 // La capçalera i les pestanyes queden fixes a dalt; només es mou el contingut.
 // «Modificar client» edita les dades dins la mateixa pestanya (Client, Cònjuge, Matrícules)
 // i es grava o cancel·la des de la barra de baix.
+import { useEffect, useRef } from "react";
 import { AlertTriangle, CalendarDays, Car, ChevronLeft, ChevronRight, Copy, ContactRound, House, KeyRound, Landmark, Mail, MapPin, Pencil, Phone, Plus, Power, Save, UserRound, Users, X } from "lucide-react";
 import { fmtDate, fullName } from "../../lib/format";
 import { COUNTRIES, EMAIL_TYPES, PHONE_TYPES } from "../../lib/constants";
@@ -85,12 +86,38 @@ export function ClientDetail(p: Props) {
   const excluded = (t: ClientTab) => { const f = TAB_FEATURE[t]; return !!finca && !!f && !finca.features[f[0]]; };
   const notIncluded = excluded(p.tab) ? TAB_FEATURE[p.tab]![1] : null;
   const editing = p.editing && !!p.draft;
+  // Alçada de la capçalera fixa: els botons de cada pestanya (finca, impostos…) queden just a sota
+  const rootRef = useRef<HTMLDivElement>(null), headRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const h = headRef.current, r = rootRef.current;
+    if (!h || !r || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => r.style.setProperty("--ficha-h", `${h.offsetHeight}px`));
+    ro.observe(h); return () => ro.disconnect();
+  }, []);
   const shown = editing ? p.draft! : p.full;
 
   return (
-    <div className="work-area">
+    <div className="work-area client-fitxa" ref={rootRef}>
       {/* ---------- Capçalera fixa: client + les seves finques + pestanyes ---------- */}
-      <div className="ficha-head">
+      <div className="ficha-head" ref={headRef}>
+        {/* Botons de la fitxa a dalt, sempre visibles */}
+        <div className="bottom-bar at-top">
+          <div>
+            {p.canWrite && <span className="h3-actions record-actions">
+              <button className="add-small" onClick={p.onEdit} disabled={editing}><Pencil size={14} /> Modificar client</button>
+              <button className="add-small" onClick={p.onSave} disabled={!editing || p.saving}><Save size={14} /> {p.saving ? "Desant…" : "Gravar"}</button>
+              <button className="add-small" onClick={p.onCancel} disabled={!editing || p.saving}><X size={14} /> Cancel·lar</button>
+              <button className={"add-small" + (c.status === "inactive" ? "" : " danger")} onClick={p.onToggleStatus} disabled={editing}><Power size={14} /> {c.status === "inactive" ? "Reactivar client" : "Donar de baixa client"}</button>
+            </span>}
+            {c.id && <HistoryButton scope={{ clientId: c.id }} title={`Historial de canvis · ${fullName(c.first_name, c.last_name)}`} />}
+            <button className="cancel-btn" onClick={p.onBack} disabled={editing}><X size={17} /> Tornar a la llista</button>
+          </div>
+          <div>
+            <button className="cancel-btn" onClick={p.onPrev} disabled={editing || p.position.index <= 0}><ChevronLeft size={18} /> Anterior</button>
+            <span className="pos-label">{p.position.index + 1} / {p.position.total}</span>
+            <button className="cancel-btn" onClick={p.onNext} disabled={editing || p.position.index >= p.position.total - 1}>Següent <ChevronRight size={18} /></button>
+          </div>
+        </div>
         <section className="record-banner client-banner">
           <div className="record-summary">
             <div className="record-number"><span title="Codi client">{c.client_code}</span>{c.account_code && <small className="account-code" title="Subcompte">{c.account_code}</small>}
@@ -181,21 +208,6 @@ export function ClientDetail(p: Props) {
         </aside>
       </div>
 
-      <div className="bottom-bar">
-        <div>
-          {p.canWrite && <button className="save-btn" onClick={p.onEdit} disabled={editing}><Pencil size={17} /> Modificar client</button>}
-          {p.canWrite && <button className="cancel-btn" onClick={p.onToggleStatus} disabled={editing}><Power size={17} /> {c.status === "inactive" ? "Reactivar client" : "Donar de baixa client"}</button>}
-          {c.id && <HistoryButton scope={{ clientId: c.id }} title={`Historial de canvis · ${fullName(c.first_name, c.last_name)}`} />}
-          <button className="cancel-btn" onClick={p.onBack} disabled={editing}><X size={17} /> Tornar a la llista</button>
-          {p.canWrite && <button className="save-btn btn-save-main" onClick={p.onSave} disabled={!editing || p.saving}><Save size={17} /> {p.saving ? "Desant…" : "Guardar"}</button>}
-          {p.canWrite && <button className="cancel-btn" onClick={p.onCancel} disabled={!editing || p.saving}><X size={17} /> Cancel·lar</button>}
-        </div>
-        <div>
-          <button className="cancel-btn" onClick={p.onPrev} disabled={editing || p.position.index <= 0}><ChevronLeft size={18} /> Anterior</button>
-          <span className="pos-label">{p.position.index + 1} / {p.position.total}</span>
-          <button className="cancel-btn" onClick={p.onNext} disabled={editing || p.position.index >= p.position.total - 1}>Següent <ChevronRight size={18} /></button>
-        </div>
-      </div>
     </div>
   );
 }

@@ -623,3 +623,9 @@
 .year-chip{padding:3px 10px}
 .panel-search{padding:6px}
 .panel-search .filter-input{height:30px}
+
+/* Fitxa de client: botons a dalt (dins la capçalera fixa) i els de cada pestanya just a sota, sempre visibles */
+.bottom-bar.at-top{position:static;margin:0 0 6px;padding:6px 10px;border-top:0;border-bottom:1px solid #d8cfbd}
+.bottom-bar.at-top>div{align-items:center;flex-wrap:wrap}
+.client-fitxa .tab-actions:not(.inline){top:var(--ficha-h,0px);bottom:auto;margin-top:0;margin-bottom:10px;z-index:14;align-items:center;padding:6px 10px}
+.record-actions .add-small{padding:7px 11px;font-size:12px}
