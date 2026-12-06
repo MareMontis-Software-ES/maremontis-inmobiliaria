@@ -122,18 +122,14 @@ export function FincaTab({ client, propertyId, canWrite, userId, onSaved, onCanc
     <div className="tab-pad finca-tab">
       {canWrite && (
         <div className="tab-actions">
-          {editing ? (
-            <>
-              <button className="save-btn" onClick={save} disabled={saving}><Save size={16} /> {saving ? "Desant…" : isNew ? "Gravar finca nova" : "Gravar"}</button>
-              <button className="cancel-btn" onClick={cancel} disabled={saving}><X size={16} /> Cancel·lar</button>
-            </>
-          ) : (
-            <>
-              <button className="save-btn" onClick={() => setEditing(true)}><Pencil size={16} /> Modificar finca</button>
-              <button className="cancel-btn" onClick={toggleBaixa}><Power size={16} /> {form.status === "baixa" ? "Recuperar finca" : "Donar de baixa la finca"}</button>
-              {form.id && <HistoryButton scope={{ propertyId: form.id, tables: ["properties", "property_owners"] }} title={`Historial de canvis · finca ${form.address}`} />}
-            </>
-          )}
+          {/* Sempre els mateixos botons i al mateix lloc; s'activen segons el que s'està fent */}
+          <span className="h3-actions record-actions">
+            <button className="add-small" onClick={() => setEditing(true)} disabled={editing}><Pencil size={14} /> Modificar finca</button>
+            <button className="add-small" onClick={save} disabled={!editing || saving}><Save size={14} /> {saving ? "Desant…" : isNew ? "Gravar finca nova" : "Gravar"}</button>
+            <button className="add-small" onClick={cancel} disabled={!editing || saving}><X size={14} /> Cancel·lar</button>
+            {!isNew && <button className={"add-small" + (form.status === "baixa" ? "" : " danger")} onClick={toggleBaixa} disabled={editing}><Power size={14} /> {form.status === "baixa" ? "Recuperar finca" : "Donar de baixa la finca"}</button>}
+          </span>
+          {form.id && !editing && <HistoryButton scope={{ propertyId: form.id, tables: ["properties", "property_owners"] }} title={`Historial de canvis · finca ${form.address}`} />}
         </div>
       )}
       {!canWrite && form.id && <div className="tab-actions"><HistoryButton scope={{ propertyId: form.id, tables: ["properties", "property_owners"] }} title={`Historial de canvis · finca ${form.address}`} /></div>}

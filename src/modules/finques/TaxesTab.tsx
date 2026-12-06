@@ -53,10 +53,11 @@ export function TaxesTab({ propertyId, ownership, canWrite }: { propertyId: stri
       {error && <Notice kind="error">{error}</Notice>}
       <div className="tab-actions">
         <span className="year-now">Impostos de <strong>{year}</strong></span>
-        {canWrite && form && (editing ? <>
-          <button className="save-btn" onClick={save} disabled={saving}><Save size={16} /> {saving ? "Desant…" : "Guardar"}</button>
-          <button className="cancel-btn" disabled={saving} onClick={() => { setEditing(false); setError(""); const cur = rows.find(x => x.tax_year === String(year)); setForm(cur ? { ...cur } : null); }}><X size={16} /> Cancel·lar</button>
-        </> : <button className="save-btn" onClick={() => setEditing(true)}><Pencil size={16} /> Modificar impostos</button>)}
+        {canWrite && form && <span className="h3-actions record-actions">
+          <button className="add-small" onClick={() => setEditing(true)} disabled={editing}><Pencil size={14} /> Modificar impostos</button>
+          <button className="add-small" onClick={save} disabled={!editing || saving}><Save size={14} /> {saving ? "Desant…" : "Gravar"}</button>
+          <button className="add-small" disabled={!editing || saving} onClick={() => { setEditing(false); setError(""); const cur = rows.find(x => x.tax_year === String(year)); setForm(cur ? { ...cur } : null); }}><X size={14} /> Cancel·lar</button>
+        </span>}
         {history}
       </div>
       {!form ? <Panel title="Impostos" icon={Landmark}>
