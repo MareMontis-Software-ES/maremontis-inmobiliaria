@@ -203,7 +203,7 @@ export function KeysPage({ canWrite, canDelete, userId, onOpenClient }: { canWri
               {/* Sempre visibles i al mateix lloc; s'activen segons el que s'està fent */}
               <button className="add-small" disabled={editing} onClick={() => startEdit(sel)}><Pencil size={13} /> Modificar</button>
               <button className="add-small" disabled={!editing || (!ed.industrial_id && !ed.delivered_to.trim())} onClick={() => run(async () => { await updateKeyMove(sel.id, ed); setEditing(false); })}><Save size={13} /> Gravar</button>
-              <button className="add-small alt" disabled={!editing} onClick={() => { setEditing(false); setError(""); }}><X size={13} /> Cancel·lar</button>
+              <button className="add-small" disabled={!editing} onClick={() => { setEditing(false); setError(""); }}><X size={13} /> Cancel·lar</button>
               <button className="add-small danger" disabled={editing || !canDelete} onClick={() => removeSel(sel)}><Trash2 size={13} /> Eliminar</button>
             </span>}>
             <div className="form-grid">
