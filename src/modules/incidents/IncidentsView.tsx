@@ -5,7 +5,7 @@
 // Es fa servir a la pantalla global d'Incidències i a la pestanya de la fitxa del client.
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, FileText, Mail, Pencil, Plus, Printer, Save, Trash2, Wrench, X } from "lucide-react";
-import { CheckInput, Empty, Notice, Panel, SelectInput, TextArea, TextInput } from "../../components/ui";
+import { CheckInput, Empty, Notice, Panel, RecordActions, SelectInput, TextArea, TextInput } from "../../components/ui";
 import { SearchSelect } from "../../components/SearchSelect";
 import { errorText } from "../../lib/supabase";
 import { fmtDate, todayISO } from "../../lib/format";
@@ -108,9 +108,9 @@ export function IncidentsView({ canWrite, userId, clientId, propertyId, onOpenCl
           {!sel ? <Panel title="Dades de la incidència" icon={AlertTriangle}><Empty>Selecciona una incidència de la llista{canWrite ? " o prem «Alta incidència»" : ""}.</Empty></Panel> : (
             <>
               <Panel title={sel.id ? "Dades de la incidència" : "Nova incidència"} icon={AlertTriangle}
-                action={canWrite && !editing && <span className="h3-actions">
-                  <button className="add-small" onClick={() => setEditing(true)}><Pencil size={13} /> Modificar</button>
-                  <button className="add-small danger" onClick={remove}><Trash2 size={13} /> Esborrar</button></span>}>
+                action={canWrite && <RecordActions editing={editing} onEdit={() => setEditing(true)} onSave={save}
+                  onCancel={() => { setEditing(false); setError(""); setSel(sel.id ? rows!.find(r => r.id === sel.id) || null : null); }}
+                  onDelete={remove} canDelete={!!sel.id} />}>
                 <div className="form-grid">
                   <TextInput label="Data" type="date" value={sel.incident_date} readOnly={!editing} onChange={v => setSel({ ...sel, incident_date: v })} />
                   {editing ? <SelectInput label="Qui l'atén" value={sel.reported_by} onChange={v => setSel({ ...sel, reported_by: v })} options={people.map(p => [p.id, p.name] as [string, string])} empty="—" />
@@ -130,12 +130,6 @@ export function IncidentsView({ canWrite, userId, clientId, propertyId, onOpenCl
                     <textarea rows={6} value={sel.description} readOnly={!editing} onChange={e => setSel({ ...sel, description: e.target.value })} /></label>
                 </div>
                 {!clientId && sel.client_id && onOpenClient && <button className="link-btn" onClick={() => onOpenClient(sel.client_id)}>Obrir la fitxa del client {sel.client_name}</button>}
-                {editing && (
-                  <div className="tab-actions inline">
-                    <button className="save-btn" onClick={save}><Save size={16} /> Gravar</button>
-                    <button className="cancel-btn" onClick={() => { setEditing(false); setError(""); setSel(sel.id ? rows!.find(r => r.id === sel.id) || null : null); }}><X size={16} /> Cancel·lar</button>
-                  </div>
-                )}
               </Panel>
               {sel.id && !editing && <ServiceNotes incident={sel} prop={prop} inds={inds} people={people} canWrite={canWrite} userId={userId} onChanged={() => load(sel.id)} />}
             </>

@@ -4,7 +4,7 @@
 //  · Claus (PDF pàg. 7 + PDF 2): totes les claus que són fora, retorns i alerta de fora de termini.
 import { useEffect, useMemo, useState } from "react";
 import { Bell, CalendarPlus, Check, KeyRound, Mail, Pencil, Plus, RotateCcw, Save, Trash2, X } from "lucide-react";
-import { Empty, Notice, Panel, TextArea, TextInput } from "../../components/ui";
+import { Empty, Notice, Panel, RecordActions, TextArea, TextInput } from "../../components/ui";
 import { SearchSelect } from "../../components/SearchSelect";
 import { ExportButtons } from "../../components/ExportButtons";
 import { errorText } from "../../lib/supabase";
@@ -199,13 +199,9 @@ export function KeysPage({ canWrite, canDelete, userId, onOpenClient }: { canWri
       <div className="inc-detail">
         {!sel ? <Panel title="Dades de l'entrega" icon={KeyRound}><Empty>Selecciona una entrega de la llista{canWrite ? " o prem «Nova entrega»" : ""}.</Empty></Panel> : (
           <Panel title="Dades de l'entrega" icon={KeyRound}
-            action={canWrite && <span className="h3-actions">
-              {/* Sempre visibles i al mateix lloc; s'activen segons el que s'està fent */}
-              <button className="add-small" disabled={editing} onClick={() => startEdit(sel)}><Pencil size={13} /> Modificar</button>
-              <button className="add-small" disabled={!editing || (!ed.industrial_id && !ed.delivered_to.trim())} onClick={() => run(async () => { await updateKeyMove(sel.id, ed); setEditing(false); })}><Save size={13} /> Gravar</button>
-              <button className="add-small" disabled={!editing} onClick={() => { setEditing(false); setError(""); }}><X size={13} /> Cancel·lar</button>
-              <button className="add-small" disabled={editing || !canDelete} onClick={() => removeSel(sel)}><Trash2 size={13} /> Eliminar</button>
-            </span>}>
+            action={canWrite && <RecordActions editing={editing} onEdit={() => startEdit(sel)}
+              canSave={!!ed.industrial_id || !!ed.delivered_to.trim()} onSave={() => run(async () => { await updateKeyMove(sel.id, ed); setEditing(false); })}
+              onCancel={() => { setEditing(false); setError(""); }} onDelete={() => removeSel(sel)} canDelete={canDelete} />}>
             <div className="form-grid">
               <TextInput label="Finca" value={`${sel.admin_number ?? ""} · ${sel.finca}`} readOnly />
               <TextInput label="Client" value={sel.client_name || "—"} readOnly />

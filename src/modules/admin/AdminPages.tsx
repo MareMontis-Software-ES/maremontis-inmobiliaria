@@ -2,7 +2,7 @@
 // Totes segueixen el mateix patró: llista a l'esquerra, fitxa a la dreta.
 import { useEffect, useState, type ReactNode } from "react";
 import { CalendarDays, Check, Download, FileText, Gift, KeyRound, Landmark, Languages, Mail, MapPin, Plus, Save, Server, ShieldCheck, Smartphone, Trash2, UserPlus, Users, Wrench, X } from "lucide-react";
-import { CheckInput, Empty, Notice, Panel, SelectInput, TextArea, TextInput } from "../../components/ui";
+import { RecordActions, CheckInput, Empty, Notice, Panel, SelectInput, TextArea, TextInput } from "../../components/ui";
 import { errorText, supabase } from "../../lib/supabase";
 import { useLanguages } from "../../data/settings";
 import { BackupsTab, LanguagesTab, PermissionsTab, YearTab } from "./ConfigTabs";
@@ -23,23 +23,24 @@ function PageHead({ kicker, title, text, action }: { kicker: string; title: stri
 export function ContractsPage({ canWrite, canDelete }: { canWrite: boolean; canDelete: boolean }) {
   const [rows, setRows] = useState<ContractType[]>([]);
   const [sel, setSel] = useState<ContractType | null>(null);
+  const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const load = () => listContractTypes().then(setRows).catch(e => setError(errorText(e)));
   useEffect(() => { void load(); }, []);
 
   async function save() {
     if (!sel?.description.trim()) { setError("Cal una descripció."); return; }
-    try { await saveContractType(sel); setSel(null); setError(""); await load(); } catch (e) { setError(errorText(e)); }
+    try { await saveContractType(sel); setEditing(false); if (!sel.id) setSel(null); setError(""); await load(); } catch (e) { setError(errorText(e)); }
   }
   async function remove() {
     if (!sel?.id || !window.confirm(`Esborrar el tipus de contracte «${sel.description}»?`)) return;
-    try { const why = await deleteContractType(sel.id); if (why) { setError(why); return; } setSel(null); setError(""); await load(); } catch (e) { setError(errorText(e)); }
+    try { const why = await deleteContractType(sel.id); if (why) { setError(why); return; } setSel(null); setEditing(false); setError(""); await load(); } catch (e) { setError(errorText(e)); }
   }
 
   return (
     <div className="work-area list-view">
       <PageHead kicker="CONFIGURACIÓ" title="Tipus de contracte" text="Cada tipus defineix el preu, les revisions anuals i quins serveis inclou. Les finques agafen aquestes opcions del seu contracte."
-        action={canWrite && <button className="save-btn" onClick={() => setSel(emptyContractType())}><Plus size={18} /> Nou tipus</button>} />
+        action={canWrite && <button className="save-btn" onClick={() => { setSel(emptyContractType()); setEditing(true); }}><Plus size={18} /> Nou tipus</button>} />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="master-detail">
         <section className="data-panel">
@@ -47,7 +48,7 @@ export function ContractsPage({ canWrite, canDelete }: { canWrite: boolean; canD
             <thead><tr><th>Descripció</th><th>Preu</th><th>Revisions</th><th>Inclou</th><th>Finques</th></tr></thead>
             <tbody>
               {rows.map(c => (
-                <tr key={c.id} className={(sel?.id === c.id ? "row-sel " : "") + (!c.active ? "row-off" : "")} onClick={() => setSel({ ...c })}>
+                <tr key={c.id} className={(sel?.id === c.id ? "row-sel " : "") + (!c.active ? "row-off" : "")} onClick={() => { if (!editing) setSel({ ...c }); }}>
                   <td><strong>{c.description}</strong></td><td>{Number(c.price).toLocaleString("ca-ES")} €</td><td>{c.num_revisions}</td>
                   <td className="wrap">{[...CONTRACT_FLAGS.filter(([k]) => c[k]).map(([, l]) => l), ...c.other_services].join(" · ") || "—"}</td><td>{c.uses}</td>
                 </tr>))}
@@ -56,7 +57,12 @@ export function ContractsPage({ canWrite, canDelete }: { canWrite: boolean; canD
           </table>
         </section>
         {sel && (
-          <Panel title={sel.id ? "Modificar tipus" : "Nou tipus de contracte"} icon={FileText}>
+          <Panel title={sel.id ? "Tipus de contracte" : "Nou tipus de contracte"} icon={FileText}
+            action={canWrite && <RecordActions editing={editing} onEdit={() => setEditing(true)} onSave={save}
+              onCancel={() => { setEditing(false); setError(""); setSel(sel.id ? { ...rows.find(r => r.id === sel.id)! } : null); }}
+              onDelete={remove} canDelete={!!sel.id && canDelete} />}>
+            {/* En consulta els camps queden bloquejats fins que es prem «Modificar» */}
+            <fieldset className="plain-fieldset" disabled={!editing}>
             <div className="form-grid">
               <TextInput label="Descripció del contracte" value={sel.description} onChange={v => setSel({ ...sel, description: v })} wide required />
               <TextInput label="Preu anual (€)" type="number" value={sel.price} onChange={v => setSel({ ...sel, price: v })} />
@@ -66,7 +72,7 @@ export function ContractsPage({ canWrite, canDelete }: { canWrite: boolean; canD
             </div>
             <div className="sub-list">
               <div className="sub-head">Altres opcions incloses
-                {canWrite && <button type="button" className="link-btn" onClick={() => setSel({ ...sel, other_services: [...sel.other_services, ""] })}>+ afegir una altra opció</button>}</div>
+                {canWrite && editing && <button type="button" className="link-btn" onClick={() => setSel({ ...sel, other_services: [...sel.other_services, ""] })}>+ afegir una altra opció</button>}</div>
               {sel.other_services.map((o, i) => (
                 <div className="row-line" key={i} style={{ gridTemplateColumns: "1fr auto" }}>
                   <input aria-label="Opció" placeholder="Escriu el text de l'opció (p. ex. Neteja de la piscina)" value={o} autoFocus={!o}
@@ -76,8 +82,7 @@ export function ContractsPage({ canWrite, canDelete }: { canWrite: boolean; canD
               ))}
               {!sel.other_services.length && <p className="hint">Si el contracte inclou alguna cosa més, prem «+ afegir una altra opció» i escriu-ne el text.</p>}
             </div>
-            {canWrite && <div className="tab-actions inline"><button className="save-btn" onClick={save}><Save size={16} /> Guardar</button><button className="cancel-btn" onClick={() => setSel(null)}><X size={16} /> Cancel·lar</button>
-              {sel.id && canDelete && <button className="cancel-btn danger-btn" onClick={remove}><Trash2 size={16} /> Esborrar</button>}</div>}
+            </fieldset>
             {sel.id && !!sel.uses && <p className="hint">Té {sel.uses} finca{sel.uses > 1 ? "s" : ""} activa{sel.uses > 1 ? "s" : ""}: no es pot esborrar mentre estigui assignat.</p>}
           </Panel>
         )}
@@ -92,6 +97,7 @@ export function ContractsPage({ canWrite, canDelete }: { canWrite: boolean; canD
 export function IndustrialsPage({ canWrite, canDelete }: { canWrite: boolean; canDelete: boolean }) {
   const [rows, setRows] = useState<Industrial[]>([]);
   const [sel, setSel] = useState<Industrial | null>(null);
+  const [editing, setEditing] = useState(false);
   const [q, setQ] = useState("");
   const [error, setError] = useState("");
   const load = () => listIndustrialsFull().then(setRows).catch(e => setError(errorText(e)));
@@ -100,17 +106,17 @@ export function IndustrialsPage({ canWrite, canDelete }: { canWrite: boolean; ca
 
   async function save() {
     if (!sel?.name.trim()) { setError("Cal el nom."); return; }
-    try { await saveIndustrial(sel); setSel(null); setError(""); await load(); } catch (e) { setError(errorText(e)); }
+    try { await saveIndustrial(sel); setEditing(false); if (!sel.id) setSel(null); setError(""); await load(); } catch (e) { setError(errorText(e)); }
   }
   async function remove() {
     if (!sel?.id || !window.confirm(`Esborrar l'industrial «${sel.name}»?`)) return;
-    try { const why = await deleteIndustrial(sel.id); if (why) { setError(why); return; } setSel(null); setError(""); await load(); } catch (e) { setError(errorText(e)); }
+    try { const why = await deleteIndustrial(sel.id); if (why) { setError(why); return; } setSel(null); setEditing(false); setError(""); await load(); } catch (e) { setError(errorText(e)); }
   }
 
   return (
     <div className="work-area list-view">
       <PageHead kicker="CONFIGURACIÓ" title="Industrials" text="Lampistes, electricistes, jardiners… Es fan servir a les notes de servei, a les claus i a les fitxes de cada casa."
-        action={canWrite && <button className="save-btn" onClick={() => setSel(emptyIndustrial())}><Plus size={18} /> Nou industrial</button>} />
+        action={canWrite && <button className="save-btn" onClick={() => { setSel(emptyIndustrial()); setEditing(true); }}><Plus size={18} /> Nou industrial</button>} />
       {error && <Notice kind="error">{error}</Notice>}
       <div className="master-detail">
         <section className="data-panel">
@@ -119,7 +125,7 @@ export function IndustrialsPage({ canWrite, canDelete }: { canWrite: boolean; ca
             <thead><tr><th>Nom</th><th>Ofici</th><th>Telèfon</th><th>E-mail</th></tr></thead>
             <tbody>
               {list.map(i => (
-                <tr key={i.id} className={(sel?.id === i.id ? "row-sel " : "") + (!i.active ? "row-off" : "")} onClick={() => setSel({ ...i })}>
+                <tr key={i.id} className={(sel?.id === i.id ? "row-sel " : "") + (!i.active ? "row-off" : "")} onClick={() => { if (!editing) setSel({ ...i }); }}>
                   <td><strong>{i.name}</strong></td><td>{i.trade}</td><td>{i.phone}</td><td>{i.email}</td>
                 </tr>))}
               {!list.length && <tr className="no-hover"><td colSpan={4} className="table-empty">No hi ha industrials.</td></tr>}
@@ -127,8 +133,12 @@ export function IndustrialsPage({ canWrite, canDelete }: { canWrite: boolean; ca
           </table>
         </section>
         {sel && (
-          <Panel title={sel.id ? "Fitxa de l'industrial" : "Nou industrial"} icon={Wrench}>
+          <Panel title={sel.id ? "Fitxa de l'industrial" : "Nou industrial"} icon={Wrench}
+            action={canWrite && <RecordActions editing={editing} onEdit={() => setEditing(true)} onSave={save}
+              onCancel={() => { setEditing(false); setError(""); setSel(sel.id ? { ...rows.find(r => r.id === sel.id)! } : null); }}
+              onDelete={remove} canDelete={!!sel.id && canDelete} />}>
             <datalist id="trades">{TRADES.map(t => <option key={t} value={t} />)}</datalist>
+            <fieldset className="plain-fieldset" disabled={!editing}>
             <div className="form-grid">
               <TextInput label="Nom / empresa" value={sel.name} onChange={v => setSel({ ...sel, name: v })} wide required />
               <TextInput label="Ofici" value={sel.trade} onChange={v => setSel({ ...sel, trade: v })} list="trades" />
@@ -138,8 +148,7 @@ export function IndustrialsPage({ canWrite, canDelete }: { canWrite: boolean; ca
               <TextArea label="Observacions" value={sel.observations} onChange={v => setSel({ ...sel, observations: v })} />
               <CheckInput label="Actiu" checked={sel.active} onChange={v => setSel({ ...sel, active: v })} />
             </div>
-            {canWrite && <div className="tab-actions inline"><button className="save-btn" onClick={save}><Save size={16} /> Guardar</button><button className="cancel-btn" onClick={() => setSel(null)}><X size={16} /> Cancel·lar</button>
-              {sel.id && canDelete && <button className="cancel-btn danger-btn" onClick={remove}><Trash2 size={16} /> Esborrar</button>}</div>}
+            </fieldset>
           </Panel>
         )}
       </div>

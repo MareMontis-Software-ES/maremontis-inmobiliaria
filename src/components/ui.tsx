@@ -1,7 +1,7 @@
 // Peces de pantalla reutilitzables. Tots els camps són CONTROLATS: el valor
 // ve de l'estat i cada canvi passa per onChange (res de document.querySelector).
 import type { ReactNode } from "react";
-import { AlertTriangle, Info } from "lucide-react";
+import { AlertTriangle, Info, Pencil, Save, Trash2, X } from "lucide-react";
 
 export function Panel({ title, icon: Icon, children, action }: { title: string; icon: any; children: ReactNode; action?: ReactNode }) {
   return (
@@ -79,4 +79,23 @@ export function Notice({ kind = "info", children }: { kind?: "info" | "error" | 
 
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty-line">{children}</p>;
+}
+
+/**
+ * Botons d'una fitxa (a la capçalera del panell): Modificar · Gravar · Cancel·lar · Eliminar.
+ * Sempre visibles i al mateix lloc; els que es poden fer servir es veuen en verd
+ * (Eliminar en vermell) i els altres, apagats en gris. Sense onDelete no hi ha «Eliminar».
+ */
+export function RecordActions({ editing, onEdit, onSave, onCancel, onDelete, canSave = true, canDelete = true }: {
+  editing: boolean; onEdit: () => void; onSave: () => void; onCancel: () => void; onDelete?: () => void;
+  canSave?: boolean; canDelete?: boolean;
+}) {
+  return (
+    <span className="h3-actions record-actions">
+      <button className="add-small" disabled={editing} onClick={onEdit}><Pencil size={13} /> Modificar</button>
+      <button className="add-small" disabled={!editing || !canSave} onClick={onSave}><Save size={13} /> Gravar</button>
+      <button className="add-small" disabled={!editing} onClick={onCancel}><X size={13} /> Cancel·lar</button>
+      {onDelete && <button className="add-small danger" disabled={editing || !canDelete} onClick={onDelete}><Trash2 size={13} /> Eliminar</button>}
+    </span>
+  );
 }
