@@ -585,3 +585,12 @@
 .mfa-dialog{width:min(100%,520px)}
 .table-scroll{overflow:auto;max-height:520px}
 .mini-table tr.row-warn td{background:#fff4d6}
+/* Inici de sessió: ull de la contrasenya i «He oblidat la contrasenya» */
+.auth-card .pw-wrap input{padding-right:42px}
+.auth-card .pw-eye{right:8px;display:grid;place-items:center;cursor:pointer;border-radius:6px}
+.auth-card .pw-eye:hover{background:#eef0e8;color:var(--green)}
+.auth-link{align-self:center;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;color:var(--green);font-size:13px;text-decoration:underline;cursor:pointer;padding:2px 4px;margin-top:-6px}
+.auth-hint{text-align:center;color:var(--muted);font-size:13px}
+.auth-sent{display:flex;gap:10px;align-items:flex-start;line-height:1.45}
+.auth-sent svg{flex-shrink:0;margin-top:2px}
+.auth-card .pw-wrap{width:100%}

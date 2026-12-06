@@ -19,6 +19,23 @@ export const supabaseMissingConfig = !url || !key;
 try { for (const k of Object.keys(localStorage)) if (k.startsWith("sb-") && k.endsWith("-auth-token")) localStorage.removeItem(k); } catch { /* sense emmagatzematge */ }
 const sessionStore = (() => { try { return window.sessionStorage; } catch { return undefined; } })();
 
+// Si s'obre l'enllaç del correu «He oblidat la contrasenya», es recorda abans que
+// Supabase netegi l'adreça, per mostrar la pantalla de contrasenya nova.
+const RECOVERY_KEY = "admi_password_recovery";
+try { if (/[#&?]error_code=otp_expired\b/.test(window.location.hash + window.location.search)) sessionStorage.setItem("admi_link_expired", "1"); } catch { /* sense emmagatzematge */ }
+try { if (/[#&?]type=recovery\b/.test(window.location.hash + window.location.search)) sessionStorage.setItem(RECOVERY_KEY, "1"); } catch { /* sense emmagatzematge */ }
+export const recovery = {
+  pending: () => { try { return sessionStorage.getItem(RECOVERY_KEY) === "1"; } catch { return false; } },
+  set: () => { try { sessionStorage.setItem(RECOVERY_KEY, "1"); } catch { /* sense emmagatzematge */ } },
+  clear: () => { try { sessionStorage.removeItem(RECOVERY_KEY); } catch { /* sense emmagatzematge */ } },
+};
+
+/** On ha de portar l'enllaç del correu de recuperació. L'app d'escriptori (file://) envia a la web. */
+export function passwordResetRedirect(): string {
+  const o = window.location.origin;
+  return /^https?:/.test(o) ? o + window.location.pathname : "https://maremontis-inmobiliaria.vercel.app/";
+}
+
 export const supabase = createClient(url, key, { auth: { storage: sessionStore, persistSession: true } });
 
 /** Converteix qualsevol error de Supabase en un text llegible */
