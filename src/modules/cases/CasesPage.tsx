@@ -1,7 +1,6 @@
 // «Revisions» del menú = Control de cases. Llistat de totes les cases amb la pròxima
 // revisió calculada i filtre per data (PDF: «saber quins immobles s'han de revisar»).
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft } from "lucide-react";
 import { Empty, Notice } from "../../components/ui";
 import { errorText } from "../../lib/supabase";
 import { addDaysISO, fmtDate, todayISO } from "../../lib/format";
@@ -32,8 +31,7 @@ export function CasesPage({ canWrite, userId, onOpenClient }: { canWrite: boolea
 
   if (sel) return (
     <div className="work-area list-view">
-      <button className="cancel-btn back-btn" onClick={() => { setSel(null); void load(); }}><ChevronLeft size={16} /> Tornar al control de cases</button>
-      <CaseView propertyId={sel} canWrite={canWrite} userId={userId} onOpenClient={onOpenClient} />
+      <CaseView propertyId={sel} canWrite={canWrite} userId={userId} onOpenClient={onOpenClient} onBack={() => { setSel(null); void load(); }} />
     </div>
   );
 

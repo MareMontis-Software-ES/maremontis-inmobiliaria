@@ -37,6 +37,8 @@ export default function App() {
   const [openTabs, setOpenTabs] = useState<{ s: Section; order: number }[]>(() => [{ s: "Inici", order: nextTabOrder() }]);
   const [clientListActive, setClientListActive] = useState(true);
   const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null);
+  // Ordre en què s'han fet servir els apartats: en tancar una pestanya es torna a l'última que s'estava mirant
+  const [visited, setVisited] = useState<Section[]>(["Inici"]);
   const [clientView, setClientView] = useState<ClientView>({ mode: "list" });
   const [query, setQuery] = useState("");
   const [perms, setPerms] = useState<Perms | null>(null);
@@ -106,6 +108,7 @@ export default function App() {
     setOpenTabs(p => (p.some(t => t.s === section) ? p : [...p, { s: section, order: nextTabOrder() }]));
   }, [section, clientListActive]);
   useEffect(() => { setTabSlot(document.getElementById("open-tabs-slot")); });
+  useEffect(() => { setVisited(v => [...v.filter(x => x !== section), section]); }, [section]);
 
   // Permisos per apartat segons el rol (Configuració → Permisos per rol)
   useEffect(() => { if (profile) permissionsFor(profile.role).then(setPerms).catch(() => setPerms(null)); }, [profile?.role]);
@@ -131,9 +134,11 @@ export default function App() {
     const rest = openTabs.filter(t => t.s !== s);
     setOpenTabs(rest);
     if (section !== s || (s === "Clients" && !clientListActive)) return;
-    // com un navegador: es passa a la pestanya d'apartat anterior
-    const prev = rest.filter(t => t.order < (closed?.order ?? 0)).pop() || rest[rest.length - 1];
-    setSection(prev?.s || "Inici");
+    // es torna a l'apartat que s'estava mirant abans (si encara té pestanya)
+    const back = [...visited].reverse().find(v => v !== s && rest.some(t => t.s === v));
+    const prev = back || rest.filter(t => t.order < (closed?.order ?? 0)).pop()?.s || "Inici";
+    if (prev === "Clients") setClientView({ mode: "list" });
+    setSection(prev);
   };
   const isOpen = (s: Section) => openTabs.some(t => t.s === s);
   const show = (s: Section) => ({ display: section === s ? undefined : "none" });

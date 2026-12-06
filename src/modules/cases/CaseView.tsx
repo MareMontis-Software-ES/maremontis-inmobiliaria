@@ -2,7 +2,7 @@
 // Revisions · Exterior · Interior · Fotos d'inventari.
 // Es fa servir des de «Revisions» (menú) i des de la pestanya Revisions de la fitxa del client.
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CalendarDays, Camera, Check, CheckCheck, FileDown, Printer, ClipboardCheck, Home, Images, Mail, Pencil, Plus, Save, Trash2, Trees, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, Camera, ChevronLeft, Check, CheckCheck, FileDown, Printer, ClipboardCheck, Home, Images, Mail, Pencil, Plus, Save, Trash2, Trees, X } from "lucide-react";
 import { Empty, Notice, Panel, RecordActions } from "../../components/ui";
 import { errorText } from "../../lib/supabase";
 import { fmtDate } from "../../lib/format";
@@ -17,21 +17,33 @@ import { mailLang } from "../../data/revisionI18n";
 
 type Sub = "revisions" | "exterior" | "interior" | "fotos";
 
-export function CaseView({ propertyId, canWrite, userId, onOpenClient }: { propertyId: string; canWrite: boolean; userId: string; onOpenClient?: (id: string) => void }) {
+export function CaseView({ propertyId, canWrite, userId, onOpenClient, onBack }: { propertyId: string; canWrite: boolean; userId: string; onOpenClient?: (id: string) => void; onBack?: () => void }) {
   const [c, setC] = useState<CaseRow | null>(null);
   const [sub, setSub] = useState<Sub>("revisions");
+  const [wantNew, setWantNew] = useState(false);
   const [inds, setInds] = useState<Industrial[]>([]);
   const [error, setError] = useState("");
   const reload = () => getCase(propertyId).then(setC).catch(e => setError(errorText(e)));
   useEffect(() => { setC(null); setError(""); void reload(); }, [propertyId]);
   useEffect(() => { listIndustrialsFull().then(setInds).catch(() => {}); }, []);
 
-  if (!c) return <div className="tab-pad">{error ? <Notice kind="error">{error}</Notice> : <Empty>Carregant…</Empty>}</div>;
+  const subTabs = ([["revisions", "Revisions", ClipboardCheck], ["exterior", "Exterior", Trees], ["interior", "Interior", Home], ["fotos", "Fotos d'inventari", Camera]] as const).map(([k, l, I]) =>
+    <button key={k} className={sub === k ? "selected" : ""} onClick={() => setSub(k)}><I size={16} /><span>{l}</span></button>);
+  // Des del menú «Revisions»: una sola barra a dalt amb «Tornar», els apartats de la casa i «Nova revisió»
+  const topBar = onBack && (
+    <div className="case-topbar">
+      <button className="cancel-btn back-btn short" onClick={onBack}><ChevronLeft size={16} /> Tornar</button>
+      <div className="record-tabs sub-tabs">{subTabs}</div>
+      {canWrite && c && <button className="add-small" onClick={() => { setSub("revisions"); setWantNew(true); }}><Plus size={13} /> Nova revisió</button>}
+    </div>
+  );
+  if (!c) return <div className="tab-pad">{topBar}{error ? <Notice kind="error">{error}</Notice> : <Empty>Carregant…</Empty>}</div>;
   const plan = c.includes_revisions ? plannedDates(c.revisions_start, c.num_revisions) : [];
   const season = seasonOf();
 
   return (
     <div className="case-view">
+      {topBar}
       <section className="case-head">
         <div className="case-head-main">
           <strong className="case-title">{c.admin_number} · {c.address}</strong>
@@ -53,12 +65,9 @@ export function CaseView({ propertyId, canWrite, userId, onOpenClient }: { prope
         ) : <div className="plan-row"><small>El tipus de contracte d'aquesta finca no inclou revisions.</small></div>}
       </section>
 
-      <div className="record-tabs sub-tabs">
-        {([["revisions", "Revisions", ClipboardCheck], ["exterior", "Exterior", Trees], ["interior", "Interior", Home], ["fotos", "Fotos d'inventari", Camera]] as const).map(([k, l, I]) =>
-          <button key={k} className={sub === k ? "selected" : ""} onClick={() => setSub(k)}><I size={16} /><span>{l}</span></button>)}
-      </div>
+      {!onBack && <div className="record-tabs sub-tabs">{subTabs}</div>}
       {error && <Notice kind="error">{error}</Notice>}
-      {sub === "revisions" && <RevisionsTab c={c} canWrite={canWrite} userId={userId} onChanged={reload} />}
+      {sub === "revisions" && <RevisionsTab c={c} canWrite={canWrite} userId={userId} onChanged={reload} wantNew={wantNew} onNewDone={() => setWantNew(false)} newOnTop={!!onBack} />}
       {sub === "exterior" && <EquipmentTab propertyId={c.id} area="exterior" defs={EXTERIOR} inds={inds} canWrite={canWrite} />}
       {sub === "interior" && <EquipmentTab propertyId={c.id} area="interior" defs={INTERIOR} inds={inds} canWrite={canWrite} />}
       {sub === "fotos" && <PhotosPanel propertyId={c.id} revisionId={null} canWrite={canWrite} title="Fotos genèriques d'inventari" />}
@@ -129,7 +138,7 @@ function EquipmentTab({ propertyId, area, defs, inds, canWrite }: { propertyId: 
 // =====================================================================
 // Revisions
 // =====================================================================
-function RevisionsTab({ c, canWrite, userId, onChanged }: { c: CaseRow; canWrite: boolean; userId: string; onChanged: () => void }) {
+function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDone, newOnTop = false }: { c: CaseRow; canWrite: boolean; userId: string; onChanged: () => void; wantNew?: boolean; onNewDone?: () => void; newOnTop?: boolean }) {
   const [rows, setRows] = useState<Revision[] | null>(null);
   const [cur, setCur] = useState<Revision | null>(null);
   const [editing, setEditing] = useState(false);
@@ -164,6 +173,8 @@ function RevisionsTab({ c, canWrite, userId, onChanged }: { c: CaseRow; canWrite
     // al mòbil la llista queda a sobre: es baixa directament al formulari
     setTimeout(() => formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   }
+  // «Nova revisió» de la barra de dalt
+  useEffect(() => { if (wantNew && rows) { if (!editing) start(false); onNewDone?.(); } }, [wantNew, rows !== null]);
   function clearPending() { setPending(p => { p.forEach(x => URL.revokeObjectURL(x.url)); return []; }); }
 
   async function save() {
@@ -279,7 +290,7 @@ function RevisionsTab({ c, canWrite, userId, onChanged }: { c: CaseRow; canWrite
       {error && <Notice kind="error">{error}</Notice>}{ok && <Notice kind="ok">{ok}</Notice>}
       <div className={"rev-layout" + (editing ? " editing" : "")}>
         <Panel title="Revisions ja fetes" icon={ClipboardCheck}
-          action={canWrite && !editing && <span className="h3-actions"><button className="add-small" onClick={() => start(false)}><Plus size={13} /> Nova revisió</button><button className="add-small alt" onClick={() => start(true)} title="Fora de la planificació">+ Complementària</button></span>}>
+          action={canWrite && !editing && <span className="h3-actions">{!newOnTop && <button className="add-small" onClick={() => start(false)}><Plus size={13} /> Nova revisió</button>}<button className="add-small alt" onClick={() => start(true)} title="Fora de la planificació">+ Complementària</button></span>}>
           {!rows ? <Empty>Carregant…</Empty> : !rows.length ? <Empty>Encara no s'ha fet cap revisió.</Empty> : (
             <table className="mini-table">
               <thead><tr><th>Data</th><th>Nº</th><th>Observació</th><th>Correus</th></tr></thead>
