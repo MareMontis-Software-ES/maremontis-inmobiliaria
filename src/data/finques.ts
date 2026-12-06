@@ -348,6 +348,17 @@ export async function createKeyMove(propertyId: string, userId: string | undefin
   if (error) throw error;
 }
 
+export async function updateKeyMove(id: string, f: { delivered_at: string; industrial_id: string; delivered_to: string; reason: string; observations: string; expected_return: string }) {
+  const { error } = await supabase.from("admi_key_movements").update({
+    delivered_at: f.delivered_at || todayISO(),
+    delivered_to_industrial_id: f.industrial_id || null,
+    delivered_to: f.delivered_to || null,
+    reason: f.reason || null, observations: f.observations || null,
+    expected_return: f.expected_return || addDaysISO(f.delivered_at || todayISO(), 7),
+  }).eq("id", id);
+  if (error) throw error;
+}
+
 export async function returnKey(id: string, date: string | null) {
   const { error } = await supabase.from("admi_key_movements").update({ returned_at: date }).eq("id", id);
   if (error) throw error;

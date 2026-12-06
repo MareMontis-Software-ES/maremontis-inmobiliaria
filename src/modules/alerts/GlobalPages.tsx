@@ -3,7 +3,7 @@
 //    passar al calendari o per correu, i històric de completades de 6 mesos.
 //  · Claus (PDF pàg. 7 + PDF 2): totes les claus que són fora, retorns i alerta de fora de termini.
 import { useEffect, useMemo, useState } from "react";
-import { Bell, CalendarPlus, Check, KeyRound, Mail, Plus, RotateCcw, X } from "lucide-react";
+import { Bell, CalendarPlus, Check, KeyRound, Mail, Pencil, Plus, RotateCcw, Save, X } from "lucide-react";
 import { Empty, Notice, Panel, TextArea, TextInput } from "../../components/ui";
 import { SearchSelect } from "../../components/SearchSelect";
 import { ExportButtons } from "../../components/ExportButtons";
@@ -11,7 +11,7 @@ import { errorText } from "../../lib/supabase";
 import { addDaysISO, fmtDate, todayISO } from "../../lib/format";
 import { completeAlert, createAlert, updateAlert } from "../../data/alerts";
 import { alertsToIcs, downloadText, listAllAlerts, listAllKeys, propertyPickList, type AlertRow, type KeyRow, type PropertyPick } from "../../data/global";
-import { clientPickList, createKeyMove, listIndustrials, returnKey } from "../../data/finques";
+import { clientPickList, createKeyMove, listIndustrials, returnKey, updateKeyMove } from "../../data/finques";
 
 const TYPE_LABEL: Record<string, string> = { manual: "Manual", caducitat_document: "Document", naixement: "Aniversari", claus: "Claus", venciment: "Venciment" };
 
@@ -118,15 +118,22 @@ export function KeysPage({ canWrite, userId, onOpenClient }: { canWrite: boolean
   const blank = () => ({ property_id: "", delivered_at: todayISO(), industrial_id: "", delivered_to: "", reason: "", observations: "", expected_return: addDaysISO(todayISO(), 7) });
   const [f, setF] = useState(blank());
   const [error, setError] = useState("");
+  // Registre seleccionat a la llista (es mostra a la dreta, com a Incidències)
+  const [selId, setSelId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [ed, setEd] = useState(blank());
 
   const load = () => listAllKeys().then(setRows).catch(e => setError(errorText(e)));
   useEffect(() => { void load(); }, []);
   // Només finques amb un contracte que inclou la custòdia de claus
-  useEffect(() => { if (adding && !props.length) { propertyPickList().then(l => setProps(l.filter(p => p.key_custody))).catch(() => {}); listIndustrials().then(setInds).catch(() => {}); } }, [adding]);
+  useEffect(() => { if (adding && !props.length) propertyPickList().then(l => setProps(l.filter(p => p.key_custody))).catch(() => {}); }, [adding]);
+  useEffect(() => { if ((adding || editing) && !inds.length) listIndustrials().then(setInds).catch(() => {}); }, [adding, editing]);
 
   const list = (rows || []).filter(k => (filter === "totes" || (!k.returned_at && (filter === "fora" || k.overdue))) &&
     (!q || `${k.finca} ${k.admin_number} ${k.client_name} ${k.delivered_to} ${k.reason}`.toLowerCase().includes(q.toLowerCase())));
   async function run(fn: () => Promise<void>) { setError(""); try { await fn(); await load(); } catch (e) { setError(errorText(e)); } }
+  const sel = (rows || []).find(k => k.id === selId) || null;
+  const startEdit = (k: KeyRow) => { setEd({ property_id: k.property_id, delivered_at: k.delivered_at, industrial_id: k.industrial_id, delivered_to: k.delivered_to_other, reason: k.reason, observations: k.observations, expected_return: k.expected_return }); setEditing(true); };
   const out = (rows || []).filter(k => !k.returned_at).length, late = (rows || []).filter(k => k.overdue).length;
 
   return (
@@ -162,27 +169,60 @@ export function KeysPage({ canWrite, userId, onOpenClient }: { canWrite: boolean
           <button key={k} className={"year-chip" + (filter === k ? " on" : "")} onClick={() => setFilter(k)}>{l}</button>)}
         <input className="filter-input" placeholder="Cerca per finca, client, industrial…" value={q} onChange={e => setQ(e.target.value)} />
       </div>
-      <section className="data-panel">
+      <div className="inc-layout">
+      <section className="data-panel inc-list">
         {!rows ? <Empty>Carregant…</Empty> : (
           <table className="mini-table">
-            <thead><tr><th>Armari</th><th>Finca</th><th>Client</th><th>Entrega</th><th>Entregat a</th><th>Motiu</th><th>Retorn previst</th><th>Estat</th><th></th></tr></thead>
+            <thead><tr><th>Armari</th><th>Finca</th><th>Client</th><th>Entrega</th><th>Retorn previst</th><th>Estat</th><th></th></tr></thead>
             <tbody>
               {list.map(k => (
-                <tr key={k.id} className={k.overdue ? "row-warn" : ""} title={k.observations}>
+                <tr key={k.id} className={(selId === k.id ? "row-sel " : "") + (k.overdue ? "row-warn" : "")} title={k.observations} onClick={() => { if (!editing) setSelId(k.id); }}>
                   <td><strong>{k.admin_number}</strong></td><td className="wrap">{k.finca}</td>
-                  <td>{k.client_id ? <button className="link-btn" onClick={() => onOpenClient(k.client_id!)}>{k.client_name}</button> : "—"}</td>
-                  <td>{fmtDate(k.delivered_at)}<small className="block muted">{k.delivered_by}</small></td><td>{k.delivered_to}</td><td className="wrap">{k.reason}</td>
+                  <td>{k.client_id ? <button className="link-btn" onClick={e => { e.stopPropagation(); onOpenClient(k.client_id!); }}>{k.client_name}</button> : "—"}</td>
+                  <td>{fmtDate(k.delivered_at)}<small className="block muted">{k.delivered_to}</small></td>
                   <td>{fmtDate(k.expected_return)}</td>
                   <td>{k.returned_at ? `Retornada ${fmtDate(k.returned_at)}` : k.overdue ? <span className="status-pill status-warn">Fora de termini</span> : <span className="status-pill status-ok">Fora</span>}</td>
-                  <td>{canWrite && (k.returned_at
+                  <td onClick={e => e.stopPropagation()}>{canWrite && (k.returned_at
                     ? <button className="link-btn" onClick={() => run(() => returnKey(k.id, null))}><RotateCcw size={12} /> Desfer</button>
                     : <button className="outline-btn small" onClick={() => run(() => returnKey(k.id, todayISO()))}><Check size={13} /> Retornada</button>)}</td>
                 </tr>))}
-              {!list.length && <tr className="no-hover"><td colSpan={9} className="table-empty">{filter === "totes" ? "No hi ha moviments de claus." : "Totes les claus són a l'oficina."}</td></tr>}
+              {!list.length && <tr className="no-hover"><td colSpan={7} className="table-empty">{filter === "totes" ? "No hi ha moviments de claus." : "Totes les claus són a l'oficina."}</td></tr>}
             </tbody>
           </table>
         )}
       </section>
+
+      <div className="inc-detail">
+        {!sel ? <Panel title="Dades de l'entrega" icon={KeyRound}><Empty>Selecciona una entrega de la llista{canWrite ? " o prem «Nova entrega»" : ""}.</Empty></Panel> : (
+          <Panel title="Dades de l'entrega" icon={KeyRound}
+            action={canWrite && !editing && <span className="h3-actions"><button className="add-small" onClick={() => startEdit(sel)}><Pencil size={13} /> Modificar</button></span>}>
+            <div className="form-grid">
+              <TextInput label="Finca" value={`${sel.admin_number ?? ""} · ${sel.finca}`} readOnly />
+              <TextInput label="Client" value={sel.client_name || "—"} readOnly />
+              <TextInput label="Data entrega" type="date" value={editing ? ed.delivered_at : sel.delivered_at} readOnly={!editing} onChange={v => setEd({ ...ed, delivered_at: v })} />
+              <TextInput label="Retorn previst" type="date" value={editing ? ed.expected_return : sel.expected_return} readOnly={!editing} onChange={v => setEd({ ...ed, expected_return: v })} />
+              {editing
+                ? <label className="f"><span>Entregat a (industrial)</span><select value={ed.industrial_id} onChange={e => setEd({ ...ed, industrial_id: e.target.value })}><option value="">—</option>{inds.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                : <TextInput label="Entregat a" value={sel.delivered_to || "—"} readOnly />}
+              {editing
+                ? <TextInput label="…o una altra persona" value={ed.delivered_to} onChange={v => setEd({ ...ed, delivered_to: v })} />
+                : <TextInput label="Entregat per" value={sel.delivered_by || "—"} readOnly />}
+              <TextInput label="Motiu" value={editing ? ed.reason : sel.reason} readOnly={!editing} onChange={v => setEd({ ...ed, reason: v })} />
+              <TextInput label="Estat" value={sel.returned_at ? `Retornada ${fmtDate(sel.returned_at)}` : sel.overdue ? "Fora de termini" : "Fora de l'oficina"} readOnly />
+              <label className="f f-wide"><span>Observacions</span>
+                <textarea rows={3} value={editing ? ed.observations : sel.observations} readOnly={!editing} onChange={e => setEd({ ...ed, observations: e.target.value })} /></label>
+            </div>
+            {!editing && sel.client_id && <button className="link-btn" onClick={() => onOpenClient(sel.client_id!)}>Obrir la fitxa del client {sel.client_name}</button>}
+            {editing && (
+              <div className="tab-actions inline">
+                <button className="save-btn" disabled={!ed.industrial_id && !ed.delivered_to.trim()} onClick={() => run(async () => { await updateKeyMove(sel.id, ed); setEditing(false); })}><Save size={16} /> Gravar</button>
+                <button className="cancel-btn" onClick={() => { setEditing(false); setError(""); }}><X size={16} /> Cancel·lar</button>
+              </div>
+            )}
+          </Panel>
+        )}
+      </div>
+      </div>
     </div>
   );
 }
