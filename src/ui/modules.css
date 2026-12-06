@@ -635,3 +635,16 @@
 .case-topbar .back-btn{margin-bottom:0}
 .case-topbar .back-btn.short{padding:6px 10px;width:auto;flex:none}
 .case-topbar .sub-tabs{margin-top:0;flex:1 1 auto;border-bottom:0}
+
+/* Revisions (menú): botons de dalt iguals que «Tornar»; finca fixa en fer scroll; apartats plegables */
+.case-topbar .back-btn.short{padding:7px 12px;font-size:12px;gap:6px}
+.case-topbar .back-btn.short.on{background:#175346;border-color:#175346;color:#fff;font-weight:600}
+.case-topbar .new-rev{margin-left:auto}
+.case-sticky{position:sticky;top:0;z-index:15;background:var(--cream);margin:0 -14px;padding:6px 14px 8px;box-shadow:0 6px 8px -8px #1a352740}
+.case-fixed .rev-form{scroll-margin-top:190px}
+.rev-fold{margin-top:10px}
+.rev-fold-head{display:flex;align-items:center;gap:6px;width:100%;border:1px solid #e0d8c8;background:#f0ecdf;color:#103e33;border-radius:5px;padding:7px 10px;font-size:12px;font-weight:650;text-align:left;cursor:pointer}
+.rev-fold:not(.shut) .rev-fold-head{border-radius:5px 5px 0 0}
+.rev-fold>.rev-table{margin-top:0}
+.rev-fold .tab-pad{padding:8px 0 0}
+@media(max-width:700px){.case-sticky{position:static}}
