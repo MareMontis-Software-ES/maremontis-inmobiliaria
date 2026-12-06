@@ -2,7 +2,7 @@
 // Revisions · Exterior · Interior · Fotos d'inventari.
 // Es fa servir des de «Revisions» (menú) i des de la pestanya Revisions de la fitxa del client.
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CalendarDays, Camera, ChevronLeft, Check, CheckCheck, FileDown, Printer, ClipboardCheck, Home, Images, Mail, Pencil, Plus, Save, Trash2, Trees, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, Camera, ChevronDown, ChevronLeft, ChevronRight, Check, CheckCheck, FileDown, Printer, ClipboardCheck, Home, Images, Mail, Pencil, Plus, Save, Trash2, Trees, X } from "lucide-react";
 import { Empty, Notice, Panel, RecordActions } from "../../components/ui";
 import { errorText } from "../../lib/supabase";
 import { fmtDate } from "../../lib/format";
@@ -27,14 +27,18 @@ export function CaseView({ propertyId, canWrite, userId, onOpenClient, onBack }:
   useEffect(() => { setC(null); setError(""); void reload(); }, [propertyId]);
   useEffect(() => { listIndustrialsFull().then(setInds).catch(() => {}); }, []);
 
-  const subTabs = ([["revisions", "Revisions", ClipboardCheck], ["exterior", "Exterior", Trees], ["interior", "Interior", Home], ["fotos", "Fotos d'inventari", Camera]] as const).map(([k, l, I]) =>
+  const subDefs = [["revisions", "Revisions", ClipboardCheck], ["exterior", "Exterior", Trees], ["interior", "Interior", Home], ["fotos", "Fotos d'inventari", Camera]] as const;
+  const subTabs = subDefs.map(([k, l, I]) =>
     <button key={k} className={sub === k ? "selected" : ""} onClick={() => setSub(k)}><I size={16} /><span>{l}</span></button>);
+  // a la barra de dalt, els apartats són botons iguals que «Tornar»
+  const subBtns = subDefs.map(([k, l, I]) =>
+    <button key={k} className={"cancel-btn back-btn short" + (sub === k ? " on" : "")} onClick={() => setSub(k)}><I size={16} /> {l}</button>);
   // Des del menú «Revisions»: una sola barra a dalt amb «Tornar», els apartats de la casa i «Nova revisió»
   const topBar = onBack && (
     <div className="case-topbar">
       <button className="cancel-btn back-btn short" onClick={onBack}><ChevronLeft size={16} /> Tornar</button>
-      <div className="record-tabs sub-tabs">{subTabs}</div>
-      {canWrite && c && <button className="add-small" onClick={() => { setSub("revisions"); setWantNew(true); }}><Plus size={13} /> Nova revisió</button>}
+      {subBtns}
+      {canWrite && c && <button className="save-btn back-btn short new-rev" onClick={() => { setSub("revisions"); setWantNew(true); }}><Plus size={16} /> Nova revisió</button>}
     </div>
   );
   if (!c) return <div className="tab-pad">{topBar}{error ? <Notice kind="error">{error}</Notice> : <Empty>Carregant…</Empty>}</div>;
@@ -42,7 +46,8 @@ export function CaseView({ propertyId, canWrite, userId, onOpenClient, onBack }:
   const season = seasonOf();
 
   return (
-    <div className="case-view">
+    <div className={"case-view" + (onBack ? " case-fixed" : "")}>
+      <div className={onBack ? "case-sticky" : undefined}>
       {topBar}
       <section className="case-head">
         <div className="case-head-main">
@@ -64,10 +69,11 @@ export function CaseView({ propertyId, canWrite, userId, onOpenClient, onBack }:
           </div>
         ) : <div className="plan-row"><small>El tipus de contracte d'aquesta finca no inclou revisions.</small></div>}
       </section>
+      </div>
 
       {!onBack && <div className="record-tabs sub-tabs">{subTabs}</div>}
       {error && <Notice kind="error">{error}</Notice>}
-      {sub === "revisions" && <RevisionsTab c={c} canWrite={canWrite} userId={userId} onChanged={reload} wantNew={wantNew} onNewDone={() => setWantNew(false)} newOnTop={!!onBack} />}
+      {sub === "revisions" && <RevisionsTab c={c} canWrite={canWrite} userId={userId} onChanged={reload} inds={inds} wantNew={wantNew} onNewDone={() => setWantNew(false)} newOnTop={!!onBack} />}
       {sub === "exterior" && <EquipmentTab propertyId={c.id} area="exterior" defs={EXTERIOR} inds={inds} canWrite={canWrite} />}
       {sub === "interior" && <EquipmentTab propertyId={c.id} area="interior" defs={INTERIOR} inds={inds} canWrite={canWrite} />}
       {sub === "fotos" && <PhotosPanel propertyId={c.id} revisionId={null} canWrite={canWrite} title="Fotos genèriques d'inventari" />}
@@ -138,7 +144,7 @@ function EquipmentTab({ propertyId, area, defs, inds, canWrite }: { propertyId: 
 // =====================================================================
 // Revisions
 // =====================================================================
-function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDone, newOnTop = false }: { c: CaseRow; canWrite: boolean; userId: string; onChanged: () => void; wantNew?: boolean; onNewDone?: () => void; newOnTop?: boolean }) {
+function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDone, newOnTop = false, inds = [] }: { inds?: Industrial[]; c: CaseRow; canWrite: boolean; userId: string; onChanged: () => void; wantNew?: boolean; onNewDone?: () => void; newOnTop?: boolean }) {
   const [rows, setRows] = useState<Revision[] | null>(null);
   const [cur, setCur] = useState<Revision | null>(null);
   const [editing, setEditing] = useState(false);
@@ -151,6 +157,13 @@ function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDo
   const [revPhotos, setRevPhotos] = useState<Photo[]>([]);
   const [photoKey, setPhotoKey] = useState(0);
   const formRef = useRef<HTMLDivElement>(null);
+  // apartats del formulari plegats (es despleguen/pleguen clicant el títol)
+  const [shut, setShut] = useState<Record<string, boolean>>({});
+  const fold = (k: string, title: string, body: React.ReactNode) => (
+    <div className={"rev-fold" + (shut[k] ? " shut" : "")}>
+      <button type="button" className="rev-fold-head" onClick={() => setShut(x => ({ ...x, [k]: !x[k] }))}>{shut[k] ? <ChevronRight size={16} /> : <ChevronDown size={16} />} {title}</button>
+      {!shut[k] && body}
+    </div>);
   const [error, setError] = useState(""); const [ok, setOk] = useState("");
 
   const load = (keep?: string) => listRevisions(c.id).then(r => { setRows(r); setCur(keep ? r.find(x => x.id === keep) || null : null); }).catch(e => setError(errorText(e)));
@@ -323,7 +336,7 @@ function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDo
                 </div>
                 {(eqObs.ext || eqObs.int) && <div className="obs-box small"><strong>Observacions de les fitxes:</strong>{eqObs.ext && <div>Exterior: {eqObs.ext}</div>}{eqObs.int && <div>Interior: {eqObs.int}</div>}</div>}
 
-                <table className="rev-table">
+                {fold("lect", "Lectures", <table className="rev-table">
                   <thead><tr><th></th><th>Lectura anterior</th><th>Lectura actual</th><th>Núm. comptador</th></tr></thead>
                   <tbody>
                     {(["water", "power", "gas"] as const).map(k => {
@@ -338,10 +351,10 @@ function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDo
                     })}
                     <tr className="rev-reading"><th>Data lectura</th><td colSpan={3}><input type="date" value={cur.reading_date} readOnly={ro} onChange={e => setCur({ ...cur, reading_date: e.target.value })} /> <small className="muted">(per a totes)</small></td></tr>
                   </tbody>
-                </table>
+                </table>)}
 
                 {editing && <div className="rev-allgood"><button type="button" className="outline-btn" onClick={allGood}><CheckCheck size={16} /> Marcar com a «Bé» tot el que falta</button></div>}
-                <table className="rev-table">
+                {fold("inst", "Instal·lacions", <table className="rev-table">
                   <thead><tr><th>Instal·lacions</th><th>OFF/ON</th><th>Bé</th><th>Mal</th><th>Observacions</th><th>Avisar</th>{photoHead}</tr></thead>
                   <tbody>{REV_INSTAL.map(d => {
                     const own = d.key === "alarm" || d.key === "heating" ? d.key : null; // observacions i avisar en columnes pròpies
@@ -354,9 +367,9 @@ function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDo
                         <td className="rev-notes"><input placeholder="Observacions" value={notes} readOnly={ro} onChange={e => own ? setCur({ ...cur, [`${own}_notes`]: e.target.value }) : setItem(d.key, { notes: e.target.value })} /></td>
                         <td className="rev-notify"><Chip label="Avisar" tone="warn" on={notify} disabled={ro} onChange={v => own ? setCur({ ...cur, [`${own}_notify`]: v }) : setItem(d.key, { notify: v })} /></td>
                         {photoCell(d.label)}</tr>); })}</tbody>
-                </table>
+                </table>)}
 
-                <table className="rev-table">
+                {fold("pint", "Pintura i parets", <table className="rev-table">
                   <thead><tr><th>Pintura i parets</th><th>Bé</th><th>Mal</th><th>On · observacions</th><th>Avisar</th>{photoHead}</tr></thead>
                   <tbody>{REV_DINSFORA.map(d => { const it = item(d.key); return (
                     <tr key={d.key} className={rowCls(d.key, it.notify)}><th>{d.label}</th>
@@ -370,9 +383,9 @@ function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDo
                       </td>
                       <td className="rev-notify"><Chip label="Avisar" tone="warn" on={it.notify} disabled={ro} onChange={v => setItem(d.key, { notify: v })} /></td>
                       {photoCell(d.label)}</tr>); })}</tbody>
-                </table>
+                </table>)}
 
-                <table className="rev-table">
+                {fold("estat", "Estat de la casa", <table className="rev-table">
                   <thead><tr><th>Estat de la casa</th><th>Bé</th><th>Mal</th><th>Observacions</th><th>Avisar</th>{photoHead}</tr></thead>
                   <tbody>{REV_ESTAT.map(d => { const it = item(d.key); return (
                     <tr key={d.key} className={rowCls(d.key, it.notify || !!it.extra)}><th>{d.label}</th>
@@ -385,7 +398,9 @@ function RevisionsTab({ c, canWrite, userId, onChanged, wantNew = false, onNewDo
                       </td>
                       <td className="rev-notify"><Chip label="Avisar" tone="warn" on={it.notify} disabled={ro} onChange={v => setItem(d.key, { notify: v })} /></td>
                       {photoCell(d.label)}</tr>); })}</tbody>
-                </table>
+                </table>)}
+                {editing && fold("ext", "Fitxa exterior", <EquipmentTab propertyId={c.id} area="exterior" defs={EXTERIOR} inds={inds} canWrite={canWrite} />)}
+                {editing && fold("int", "Fitxa interior", <EquipmentTab propertyId={c.id} area="interior" defs={INTERIOR} inds={inds} canWrite={canWrite} />)}
                 <label className="f f-wide"><span>Altres observacions</span><textarea rows={3} value={cur.other_observations} readOnly={ro} onChange={e => setCur({ ...cur, other_observations: e.target.value })} /></label>
                 {editing && !cur.id && <PendingPhotos items={pending} onChange={setPending} />}
               </div>
