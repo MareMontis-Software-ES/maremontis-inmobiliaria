@@ -29,7 +29,7 @@ export function PropertiesPage({ onOpenProperty, canWrite }: { onOpenProperty: (
 
   return (
     <div className="work-area list-view">
-      <div className="page-title"><div><small>GESTIÓ IMMOBILIÀRIA</small><h1>Immobles</h1><p>Cercador de finques. En obrir-ne una, es mostra dins la fitxa del seu titular.</p></div>
+      <div className="page-title"><div><small>GESTIÓ IMMOBILIÀRIA</small><h1>Immobles</h1></div>
         {status !== "baixa" && <div className="head-actions">
           <ExportButtons disabled={!filtered.length} table={() => ({ fileName: "immobles", title: "Immobles",
             subtitle: [status === "active" ? "Finques actives" : "Totes les finques", zone ? `Zona ${zone}` : "", q ? `Cerca «${q}»` : ""].filter(Boolean).join(" · "),

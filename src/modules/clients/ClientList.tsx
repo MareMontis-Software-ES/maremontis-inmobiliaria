@@ -68,7 +68,7 @@ export function ClientList({ clients, query, setQuery, canWrite, loading, active
   return (
     <div className="work-area list-view">
       <div className="page-title">
-        <div><small>GESTIÓ DE CLIENTS</small><h1>Clients</h1><p>Relació de clients i propietaris.</p></div>
+        <div><small>GESTIÓ DE CLIENTS</small><h1>Clients</h1></div>
         <div className="head-actions">
           <ExportButtons disabled={!rows.length} table={() => ({ fileName: "clients", title: "Relació de clients",
             subtitle: [status === "active" ? "Actius" : status === "inactive" ? "De baixa" : "Tots", resident === "true" ? "Residents" : resident === "false" ? "No residents" : "",

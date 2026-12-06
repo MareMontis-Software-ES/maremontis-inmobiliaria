@@ -189,7 +189,7 @@ export default function App() {
       </div>}
       {isOpen("Incidències") && allowed("Incidències") && <div style={show("Incidències")}>
         <div className="work-area list-view">
-          <div className="page-title"><div><small>SEGUIMENT</small><h1>Incidències</h1><p>Anotacions de tot tipus vinculades a client, finca i industrial. Les que cal gestionar poden generar notes de servei (sense facturació).</p></div></div>
+          <div className="page-title"><div><small>SEGUIMENT</small><h1>Incidències</h1></div></div>
           <IncidentsView canWrite={canWriteIn("Incidències")} userId={session.user.id} onOpenClient={openClient} />
         </div>
       </div>}

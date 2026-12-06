@@ -60,7 +60,7 @@ export function TaxesPage({ canWrite, onOpenProperty }: { canWrite: boolean; onO
 
   return (
     <div className="work-area list-view">
-      <div className="page-title"><div><small>RENDA I PATRIMONI</small><h1>Impostos</h1><p>Exercici, pagaments, llistat del Model 210 i importació d'IBI. Les dades de cada finca es modifiquen a la fitxa del client → Impostos.</p></div>
+      <div className="page-title"><div><small>RENDA I PATRIMONI</small><h1>Impostos</h1></div>
         <label className="year-select">Exercici <select value={year} onChange={e => setYear(Number(e.target.value))}>{Array.from({ length: 8 }, (_, i) => new Date().getFullYear() + 1 - i).map(y => <option key={y}>{y}</option>)}</select></label>
       </div>
       {error && <Notice kind="error">{error}</Notice>}{ok && <Notice kind="ok">{ok}</Notice>}

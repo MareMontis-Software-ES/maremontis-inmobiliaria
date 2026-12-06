@@ -39,7 +39,7 @@ export function CasesPage({ canWrite, userId, onOpenClient }: { canWrite: boolea
 
   return (
     <div className="work-area list-view">
-      <div className="page-title"><div><small>CONTROL DE CASES</small><h1>Revisions</h1><p>Revisions d'octubre a juny cada 2,5 mesos (sense Nadal ni Setmana Santa), segons el contracte de cada finca.</p></div>
+      <div className="page-title"><div><small>CONTROL DE CASES</small><h1>Revisions</h1></div>
         <div className="head-actions">
           <ExportButtons disabled={!list.length} table={() => ({ fileName: "control-cases", title: "Control de cases",
             subtitle: [mode === "pendents" ? `A revisar fins al ${fmtDate(until)}` : mode === "totes" ? "Totes les cases" : "Contracte sense revisions", zone ? `Zona ${zone}` : "", q ? `Cerca «${q}»` : ""].filter(Boolean).join(" · "),

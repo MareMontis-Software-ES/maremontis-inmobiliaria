@@ -284,7 +284,7 @@ export function StatsPage() {
   return (
     <div className="work-area list-view stats-page">
       <div className="page-title">
-        <div><small>INFORMES</small><h1>Estadístiques i llistats</h1><p>Tria de quines dades de clients o d'immobles vols fer l'estadística o el llistat. Es pot descarregar en Excel i en PDF. Aquesta pantalla no modifica cap dada.</p></div>
+        <div><small>INFORMES</small><h1>Estadístiques i llistats</h1></div>
         <div className="head-actions">
           <button className="cancel-btn" onClick={save}><Save size={16} /> Desar configuració</button>
           <ExportButtons disabled={!ready || (cfg.mode === "estadistica" ? !stat : !listCols.length)} table={exportTable} />

@@ -40,7 +40,7 @@ export function AlertsPage({ canWrite, userId, onOpenClient }: { canWrite: boole
 
   return (
     <div className="work-area list-view">
-      <div className="page-title"><div><small>SEGUIMENT</small><h1>Alertes</h1><p>Totes les alertes per data. Les completades passen a l'històric durant 6 mesos.</p></div>
+      <div className="page-title"><div><small>SEGUIMENT</small><h1>Alertes</h1></div>
         <div className="head-actions">
           <button className="cancel-btn" disabled={!list.length} onClick={() => downloadText("alertes.ics", alertsToIcs(list), "text/calendar")}><CalendarPlus size={16} /> Passar al calendari (.ics)</button>
           <ExportButtons disabled={!list.length} table={() => ({ fileName: "alertes", title: "Alertes",
@@ -142,7 +142,7 @@ export function KeysPage({ canWrite, canDelete, userId, onOpenClient }: { canWri
 
   return (
     <div className="work-area list-view">
-      <div className="page-title"><div><small>CONTROL</small><h1>Claus</h1><p>Entregues i retorns de les claus de totes les finques. Retorn previst: una setmana després (editable).</p></div>
+      <div className="page-title"><div><small>CONTROL</small><h1>Claus</h1></div>
         <div className="head-actions">
           <ExportButtons disabled={!list.length} table={() => ({ fileName: "claus", title: "Claus", subtitle: [filter === "totes" ? "Totes les entregues" : filter === "fora" ? "Claus que són fora" : "Fora de termini", q ? `Cerca «${q}»` : ""].filter(Boolean).join(" · "),
             head: ["Núm. adm.", "Finca", "Client", "Entrega", "Entregat a", "Per", "Motiu", "Retorn previst", "Retornada"],
