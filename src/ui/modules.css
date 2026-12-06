@@ -285,8 +285,8 @@
 .dirty-dot{width:8px;height:8px;border-radius:50%;background:#c28b38;flex:0 0 auto}
 .clients-tabs-host .list-view{padding-top:16px}
 /* La barra de pestanyes viu sota la capçalera, fora de la zona que es desplaça: sempre visible */
-#open-tabs-slot{flex-shrink:0}
-#open-tabs-slot .open-tabs{position:static}
+#open-tabs-slot{flex-shrink:0;position:static;min-height:39px}
+.open-tab-label svg{flex:0 0 auto}
 .main-scroll .ficha-head{--open-tabs-h:0px}
 
 /* --- Estadístiques i llistats a mida --- */
@@ -598,3 +598,4 @@
 .auth-sent{display:flex;gap:10px;align-items:flex-start;line-height:1.45}
 .auth-sent svg{flex-shrink:0;margin-top:2px}
 .auth-card .pw-wrap{width:100%}
+.open-tab-label:only-child{padding-right:12px}

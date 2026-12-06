@@ -5,7 +5,8 @@
 //  · les fitxes es mantenen encara que es canviï d'apartat del menú
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { List, Plus, Save, Users, X } from "lucide-react";
+import { Plus, Save, Users, X } from "lucide-react";
+import { nextTabOrder } from "../../lib/tabOrder";
 import { emptyClient, findDuplicates, getClient, isAccountCodeTaken, isClientCodeTaken, listClients, saveClient, setClientStatus } from "../../data/clients";
 import { listResponsibles } from "../../data/lookups";
 import { syncRelatedOwners } from "../../data/finques";
@@ -29,6 +30,7 @@ interface OpenTab {
   id: string | null;           // client (null = alta nova)
   name: string;
   dirty: boolean;              // hi ha canvis sense gravar
+  order: number;               // posició a la barra de pestanyes (ordre d'obertura)
   request: { n: number; propertyId?: string | null | "new"; tab?: ClientTab; edit?: boolean }; // última ordre rebuda
 }
 
@@ -46,9 +48,10 @@ interface Props {
   userId?: string;
   shown: boolean;              // false = s'està en un altre apartat: només es veu la barra de pestanyes
   onShow: () => void;          // tornar a l'apartat Clients en clicar una pestanya
+  onListActive: (on: boolean) => void; // avisa si es veu la llista (pestanya «Clients» de la barra)
 }
 
-export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, onShow }: Props) {
+export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, onShow, onListActive }: Props) {
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
@@ -56,13 +59,14 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, on
   const [tabs, setTabs] = useState<OpenTab[]>(() => {
     try { // recupera les fitxes que hi havia obertes (només el client, no els canvis)
       const saved = JSON.parse(localStorage.getItem(STORE) || "[]") as { id: string; name: string }[];
-      return saved.filter(t => t.id).map(t => ({ key: newKey(), id: t.id, name: t.name, dirty: false, request: { n: 0 } }));
+      return saved.filter(t => t.id).map(t => ({ key: newKey(), id: t.id, name: t.name, dirty: false, order: nextTabOrder(), request: { n: 0 } }));
     } catch { return []; }
   });
   const [active, setActive] = useState<string>("list");
   // La barra de pestanyes es dibuixa a la capçalera (Shell), fora de la zona que es desplaça
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => { setSlot(document.getElementById("open-tabs-slot")); }, []);
+  useEffect(() => { onListActive(active === "list"); }, [active]);
 
   const reloadList = () => {
     setLoading(true);
@@ -81,7 +85,7 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, on
         return prev.map(t => t.key === found.key ? { ...t, request: { ...req, n: t.request.n + 1 } } : t);
       }
       const name = id ? (clients.find(c => c.id === id) ? `${clients.find(c => c.id === id)!.first_name} ${clients.find(c => c.id === id)!.last_name}`.trim() : "Carregant…") : "Nou client";
-      const t: OpenTab = { key: newKey(), id, name, dirty: false, request: { ...req, n: 1 } };
+      const t: OpenTab = { key: newKey(), id, name, dirty: false, order: nextTabOrder(), request: { ...req, n: 1 } };
       setActive(t.key);
       let next = [...prev, t];
       // massa pestanyes: es tanca la més antiga que no tingui canvis
@@ -120,23 +124,22 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, on
 
   return (
     <div className="clients-tabs-host">
-      {slot && createPortal(<nav className="open-tabs" aria-label="Fitxes obertes">
-        <button className={"open-tab list-tab" + (shown && active === "list" ? " on" : "")} onClick={() => show("list")}><List size={15} /> Llista de clients</button>
+      {slot && createPortal(<>
         {tabs.map(t => (
-          <div key={t.key} className={"open-tab" + (shown && active === t.key ? " on" : "")} title={t.name}>
+          <div key={t.key} className={"open-tab" + (shown && active === t.key ? " on" : "")} title={t.name} style={{ order: t.order }}>
             <button className="open-tab-label" onClick={() => show(t.key)}>{t.dirty && <i className="dirty-dot" title="Canvis sense gravar" />}{t.name}</button>
             <button className="open-tab-x" aria-label={`Tancar ${t.name}`} title="Tancar" onClick={() => close(t.key)}><X size={13} /></button>
           </div>
         ))}
-        {canWrite && <button className="open-tab add" title="Alta de client" onClick={() => { open(null); onShow(); }}><Plus size={15} /></button>}
-        {tabs.length > 1 && <button className="open-tab close-all" title="Tancar totes les fitxes" onClick={() => { if (!tabs.some(t => t.dirty) || window.confirm("Hi ha fitxes amb canvis sense gravar. Tancar-les totes?")) { setTabs([]); setActive("list"); } }}>Tancar totes</button>}
-      </nav>, slot)}
+        {canWrite && <button className="open-tab add" style={{ order: 1e6 }} title="Alta de client" onClick={() => { open(null); onShow(); }}><Plus size={15} /></button>}
+        {tabs.length > 1 && <button className="open-tab close-all" style={{ order: 1e6 + 1 }} title="Tancar totes les fitxes de clients" onClick={() => { if (!tabs.some(t => t.dirty) || window.confirm("Hi ha fitxes amb canvis sense gravar. Tancar-les totes?")) { setTabs([]); setActive("list"); } }}>Tancar totes</button>}
+      </>, slot)}
 
       <div style={{ display: shown ? undefined : "none" }}>
       <div style={{ display: active === "list" ? undefined : "none" }}>
         {listError && <div className="work-area"><Notice kind="error">No s'han pogut carregar els clients: {listError}</Notice></div>}
         <ClientList clients={clients} query={query} setQuery={setQuery} canWrite={canWrite} loading={loading}
-          active={active === "list"}
+          active={shown && active === "list"}
           onOpen={id => open(id)}
           onOpenProperty={(pid, cid) => open(cid, { propertyId: pid, tab: "finca" })}
           onNew={() => open(null)} />

@@ -7,7 +7,7 @@ import { HelpPanel } from "../help/HelpPanel";
 import logo from "../../assets/logo-maremontis.png";
 
 // Menú lateral. Els mòduls marcats amb «pending» encara no estan desenvolupats.
-const NAV: [Section, any, boolean][] = [
+export const NAV: [Section, any, boolean][] = [
   ["Inici", House, false],
   ["Clients", UserRound, false],
   ["Immobles", Building2, false],
@@ -93,9 +93,9 @@ export function Shell({ section, crumb, visible, profile, email, onNavigate, onS
             <UserMenu profile={profile} email={email} onLogout={onLogout} onSecurity={onSecurity} />
           </div>
         </div>
-        {/* Barra de fitxes obertes (la hi posa ClientsPage). Només es desplaça .main-scroll:
-            la capçalera i les pestanyes queden sempre a la vista */}
-        <div id="open-tabs-slot" />
+        {/* Barra de pestanyes: cada apartat obert i cada fitxa de client (les hi posen App i ClientsPage).
+            Només es desplaça .main-scroll: la capçalera i les pestanyes queden sempre a la vista */}
+        <nav className="open-tabs" id="open-tabs-slot" aria-label="Pestanyes obertes" />
         <div className="main-scroll">{children}</div>
       </main>
       {help && <HelpPanel section={section} onClose={() => setHelp(false)} />}

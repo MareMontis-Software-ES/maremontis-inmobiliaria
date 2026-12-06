@@ -1,14 +1,16 @@
 // Punt d'entrada de l'aplicació: sessió, perfil i navegació entre mòduls.
 // Cada mòdul viu a src/modules/<mòdul>/ i accedeix a dades via src/data/.
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
-import { House } from "lucide-react";
+import { House, List, X } from "lucide-react";
+import { nextTabOrder } from "../lib/tabOrder";
 import { recovery, supabase } from "../lib/supabase";
 import { currentProfile } from "../data/lookups";
 import { LoginScreen, NewPasswordScreen } from "../modules/auth/LoginScreen";
 import { MfaChallengeScreen, MfaRequiredScreen, MySecurityDialog } from "../modules/auth/SecurityScreens";
 import { logAccess, needsMfaCode, securityStatus } from "../data/security";
-import { Shell } from "../modules/layout/Shell";
+import { NAV, Shell } from "../modules/layout/Shell";
 import { Dashboard } from "../modules/dashboard/Dashboard";
 import { ClientsPage, type ClientView } from "../modules/clients/ClientsPage";
 import type { ClientTab } from "../modules/clients/ClientDetail";
@@ -30,6 +32,11 @@ export default function App() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileError, setProfileError] = useState("");
   const [section, setSection] = useState<Section>("Inici");
+  // Pestanyes de la barra superior: cada apartat del menú que s'obre queda en una pestanya fins que es tanca.
+  // (Les fitxes de client les afegeix ClientsPage a la mateixa barra.) «Inici» és fixa.
+  const [openTabs, setOpenTabs] = useState<{ s: Section; order: number }[]>(() => [{ s: "Inici", order: nextTabOrder() }]);
+  const [clientListActive, setClientListActive] = useState(true);
+  const [tabSlot, setTabSlot] = useState<HTMLElement | null>(null);
   const [clientView, setClientView] = useState<ClientView>({ mode: "list" });
   const [query, setQuery] = useState("");
   const [perms, setPerms] = useState<Perms | null>(null);
@@ -91,7 +98,14 @@ export default function App() {
     return () => { events.forEach(e => window.removeEventListener(e, bump)); window.clearInterval(timer); };
   }, [session?.user.id, mfa, idleMinutes]);
 
-  const logout = async () => { await logAccess("logout"); await supabase.auth.signOut(); setSection("Inici"); };
+  const logout = async () => { await logAccess("logout"); await supabase.auth.signOut(); setSection("Inici"); setOpenTabs(t => t.filter(x => x.s === "Inici")); };
+
+  // L'apartat que es mostra sempre té la seva pestanya (a Clients, només si es veu la llista i no una fitxa)
+  useEffect(() => {
+    if (section === "Clients" && !clientListActive) return;
+    setOpenTabs(p => (p.some(t => t.s === section) ? p : [...p, { s: section, order: nextTabOrder() }]));
+  }, [section, clientListActive]);
+  useEffect(() => { setTabSlot(document.getElementById("open-tabs-slot")); });
 
   // Permisos per apartat segons el rol (Configuració → Permisos per rol)
   useEffect(() => { if (profile) permissionsFor(profile.role).then(setPerms).catch(() => setPerms(null)); }, [profile?.role]);
@@ -108,10 +122,22 @@ export default function App() {
   const allowed = (s: Section) => !perms || perms[s].view;
   const can = (s: Section) => roleCanWrite && (!perms || perms[s].create || perms[s].edit);
   const canDelete = (s: Section) => roleCanWrite && (!perms || perms[s].delete);
-  const canWrite = can(section === "Inici" ? "Clients" : section);
   const go = (s: Section) => {
     setSection(s);
+    if (s === "Clients") setClientView({ mode: "list" });
   };
+  const closeSectionTab = (s: Section) => {
+    const closed = openTabs.find(t => t.s === s);
+    const rest = openTabs.filter(t => t.s !== s);
+    setOpenTabs(rest);
+    if (section !== s || (s === "Clients" && !clientListActive)) return;
+    // com un navegador: es passa a la pestanya d'apartat anterior
+    const prev = rest.filter(t => t.order < (closed?.order ?? 0)).pop() || rest[rest.length - 1];
+    setSection(prev?.s || "Inici");
+  };
+  const isOpen = (s: Section) => openTabs.some(t => t.s === s);
+  const show = (s: Section) => ({ display: section === s ? undefined : "none" });
+  const canWriteIn = (s: Section) => can(s === "Inici" ? "Clients" : s);
   const openClient = (id: string, tab?: ClientTab) => { setSection("Clients"); setClientView({ mode: "detail", id, tab }); };
   // Tot gira al voltant del client: una finca s'obre dins la fitxa del seu titular principal
   const openProperty = async (id: string) => {
@@ -134,35 +160,56 @@ export default function App() {
       {mySecurity && <MySecurityDialog onClose={() => setMySecurity(false)} />}
       {profileError && <div className="work-area"><Notice kind="error">{profileError}</Notice></div>}
       {!allowed(section) && <div className="work-area"><Notice kind="error">El teu rol no té permís per veure l'apartat «{section}».</Notice></div>}
-      {/* Les pestanyes de fitxes obertes es veuen a tots els apartats fins que es tanquen */}
+      {tabSlot && createPortal(openTabs.map(({ s, order }) => {
+        const Icon = s === "Clients" ? List : NAV.find(n => n[0] === s)?.[1];
+        const on = section === s && (s !== "Clients" || clientListActive);
+        return (
+          <div key={s} className={"open-tab" + (on ? " on" : "")} style={{ order }} title={s}>
+            <button className="open-tab-label" onClick={() => go(s)}>{Icon && <Icon size={15} />}{s === "Clients" ? "Llista de clients" : s}</button>
+            {s !== "Inici" && <button className="open-tab-x" aria-label={`Tancar ${s}`} title="Tancar" onClick={() => closeSectionTab(s)}><X size={13} /></button>}
+          </div>
+        );
+      }), tabSlot)}
+      {/* Les fitxes de client també són pestanyes de la mateixa barra */}
       <ClientsPage view={clientView} setView={setClientView} query={query} setQuery={setQuery} canWrite={can("Clients")} userId={session.user.id}
-        shown={section === "Clients"} onShow={() => setSection("Clients")} />
-      {!allowed(section) ? null : section === "Inici" ? (
-        <Dashboard canWrite={canWrite} userName={profile?.full_name?.split(" ")[0] || ""} onNavigate={go} onOpenClient={openClient} onOpenProperty={openProperty} />
-      ) : section === "Clients" ? null : section === "Immobles" ? (
-        <PropertiesPage onOpenProperty={openProperty} canWrite={canWrite} />
-      ) : section === "Alertes" ? (
-        <AlertsPage canWrite={canWrite} userId={session.user.id} onOpenClient={openClient} />
-      ) : section === "Claus" ? (
-        <KeysPage canWrite={canWrite} userId={session.user.id} onOpenClient={openClient} />
-      ) : section === "Incidències" ? (
+        shown={section === "Clients"} onShow={() => setSection("Clients")} onListActive={setClientListActive} />
+      {/* Cada apartat obert es manté carregat mentre té pestanya (no perd el que s'hi estava fent) */}
+      {allowed("Inici") && <div style={show("Inici")}>
+        <Dashboard canWrite={canWriteIn("Inici")} userName={profile?.full_name?.split(" ")[0] || ""} onNavigate={go} onOpenClient={openClient} onOpenProperty={openProperty} />
+      </div>}
+      {isOpen("Immobles") && allowed("Immobles") && <div style={show("Immobles")}>
+        <PropertiesPage onOpenProperty={openProperty} canWrite={canWriteIn("Immobles")} />
+      </div>}
+      {isOpen("Alertes") && allowed("Alertes") && <div style={show("Alertes")}>
+        <AlertsPage canWrite={canWriteIn("Alertes")} userId={session.user.id} onOpenClient={openClient} />
+      </div>}
+      {isOpen("Claus") && allowed("Claus") && <div style={show("Claus")}>
+        <KeysPage canWrite={canWriteIn("Claus")} userId={session.user.id} onOpenClient={openClient} />
+      </div>}
+      {isOpen("Incidències") && allowed("Incidències") && <div style={show("Incidències")}>
         <div className="work-area list-view">
           <div className="page-title"><div><small>SEGUIMENT</small><h1>Incidències</h1><p>Anotacions de tot tipus vinculades a client, finca i industrial. Les que cal gestionar poden generar notes de servei (sense facturació).</p></div></div>
-          <IncidentsView canWrite={canWrite} userId={session.user.id} onOpenClient={openClient} />
+          <IncidentsView canWrite={canWriteIn("Incidències")} userId={session.user.id} onOpenClient={openClient} />
         </div>
-      ) : section === "Revisions" ? (
-        <CasesPage canWrite={canWrite} userId={session.user.id} onOpenClient={openClient} />
-      ) : section === "Contractes" ? (
+      </div>}
+      {isOpen("Revisions") && allowed("Revisions") && <div style={show("Revisions")}>
+        <CasesPage canWrite={canWriteIn("Revisions")} userId={session.user.id} onOpenClient={openClient} />
+      </div>}
+      {isOpen("Contractes") && allowed("Contractes") && <div style={show("Contractes")}>
         <ContractsPage canWrite={profile?.role === "admin" && can("Contractes")} canDelete={profile?.role === "admin" && canDelete("Contractes")} />
-      ) : section === "Industrials" ? (
-        <IndustrialsPage canWrite={canWrite} canDelete={canDelete("Industrials")} />
-      ) : section === "Impostos" ? (
-        <TaxesPage canWrite={canWrite} onOpenProperty={openProperty} />
-      ) : section === "Estadístiques" ? (
+      </div>}
+      {isOpen("Industrials") && allowed("Industrials") && <div style={show("Industrials")}>
+        <IndustrialsPage canWrite={canWriteIn("Industrials")} canDelete={canDelete("Industrials")} />
+      </div>}
+      {isOpen("Impostos") && allowed("Impostos") && <div style={show("Impostos")}>
+        <TaxesPage canWrite={canWriteIn("Impostos")} onOpenProperty={openProperty} />
+      </div>}
+      {isOpen("Estadístiques") && allowed("Estadístiques") && <div style={show("Estadístiques")}>
         <StatsPage />
-      ) : (
+      </div>}
+      {isOpen("Configuració") && allowed("Configuració") && <div style={show("Configuració")}>
         <ConfigPage isAdmin={profile?.role === "admin"} />
-      )}
+      </div>}
     </Shell>
   );
 }
