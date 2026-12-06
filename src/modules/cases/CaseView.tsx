@@ -3,7 +3,7 @@
 // Es fa servir des de «Revisions» (menú) i des de la pestanya Revisions de la fitxa del client.
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CalendarDays, Camera, Check, CheckCheck, FileDown, Printer, ClipboardCheck, Home, Images, Mail, Pencil, Plus, Save, Trash2, Trees, X } from "lucide-react";
-import { Empty, Notice, Panel } from "../../components/ui";
+import { Empty, Notice, Panel, RecordActions } from "../../components/ui";
 import { errorText } from "../../lib/supabase";
 import { fmtDate } from "../../lib/format";
 import { EQ_LABEL, EXTERIOR, getCase, getEquipment, INTERIOR, listRevisions, mailContext, markRevisionMail, newRevision, plannedDates, readingsText,
@@ -301,10 +301,7 @@ function RevisionsTab({ c, canWrite, userId, onChanged }: { c: CaseRow; canWrite
           <div className="rev-form" ref={formRef}>
             <section className="data-panel">
               <div className="data-panel-title"><ClipboardCheck size={18} /><strong>{cur.id ? `Revisió del ${fmtDate(cur.revision_date)}` : "Nova revisió"}{cur.is_extra ? " (complementària)" : ""}</strong>
-                <span className="panel-action h3-actions">
-                  {canWrite && !editing && <button className="add-small" onClick={() => setEditing(true)}><Pencil size={13} /> Modificar</button>}
-                  {editing && <><button className="add-small" onClick={save}><Save size={13} /> Gravar</button><button className="add-small alt" onClick={cancel}><X size={13} /> Cancel·lar</button></>}
-                </span>
+                {canWrite && <span className="panel-action"><RecordActions editing={editing} onEdit={() => setEditing(true)} onSave={save} onCancel={cancel} /></span>}
               </div>
               <div className="data-panel-body">
                 <div className="rev-head">

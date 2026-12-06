@@ -607,3 +607,19 @@
 .page-title{align-items:center;margin-bottom:10px;gap:12px}
 .page-title small{font-size:9px}
 .page-title h1{font-size:22px;margin:2px 0 0}
+.plain-fieldset{border:0;padding:0;margin:0;min-width:0}
+
+/* Zones de cerca i filtres més baixes */
+.client-search-page{gap:10px}
+.client-search-tools{padding:8px 10px}
+.client-search-input{height:34px}
+.client-search-input input{font-size:13px}
+.client-filter-row{margin-top:8px;gap:8px}
+.client-filter-row>label{gap:2px;font-size:11px}
+.client-filter-row select,.client-filter-row .filter-input{height:30px}
+.client-filter-more,.client-filter-clear{height:30px}
+.filter-bar{margin-bottom:8px;gap:6px}
+.filter-bar .filter-input,.filter-input.small{height:30px}
+.year-chip{padding:3px 10px}
+.panel-search{padding:6px}
+.panel-search .filter-input{height:30px}
