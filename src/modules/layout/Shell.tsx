@@ -93,7 +93,10 @@ export function Shell({ section, crumb, visible, profile, email, onNavigate, onS
             <UserMenu profile={profile} email={email} onLogout={onLogout} onSecurity={onSecurity} />
           </div>
         </div>
-        {children}
+        {/* Barra de fitxes obertes (la hi posa ClientsPage). Només es desplaça .main-scroll:
+            la capçalera i les pestanyes queden sempre a la vista */}
+        <div id="open-tabs-slot" />
+        <div className="main-scroll">{children}</div>
       </main>
       {help && <HelpPanel section={section} onClose={() => setHelp(false)} />}
     </div>

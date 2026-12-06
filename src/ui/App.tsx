@@ -123,9 +123,9 @@ export default function App() {
       {mySecurity && <MySecurityDialog onClose={() => setMySecurity(false)} />}
       {profileError && <div className="work-area"><Notice kind="error">{profileError}</Notice></div>}
       {!allowed(section) && <div className="work-area"><Notice kind="error">El teu rol no té permís per veure l'apartat «{section}».</Notice></div>}
-      <div style={{ display: section === "Clients" ? undefined : "none" }}>
-        <ClientsPage view={clientView} setView={setClientView} query={query} setQuery={setQuery} canWrite={can("Clients")} userId={session.user.id} />
-      </div>
+      {/* Les pestanyes de fitxes obertes es veuen a tots els apartats fins que es tanquen */}
+      <ClientsPage view={clientView} setView={setClientView} query={query} setQuery={setQuery} canWrite={can("Clients")} userId={session.user.id}
+        shown={section === "Clients"} onShow={() => setSection("Clients")} />
       {!allowed(section) ? null : section === "Inici" ? (
         <Dashboard canWrite={canWrite} userName={profile?.full_name?.split(" ")[0] || ""} onNavigate={go} onOpenClient={openClient} onOpenProperty={openProperty} />
       ) : section === "Clients" ? null : section === "Immobles" ? (

@@ -243,3 +243,8 @@
 .welcome-copy h1{font-size:28px;font-weight:600;letter-spacing:-.4px}.welcome-copy p{font-size:13px;opacity:.95}.welcome-copy small{font-size:10px;font-weight:600;letter-spacing:1.6px}
 .welcome-date{background:rgba(12,40,32,.38);font-size:11px;text-shadow:0 1px 3px #0b2a2199}
 .welcome-copy{display:flex;flex-direction:column;justify-content:center}
+
+/* Capçalera sempre visible: només es desplaça el contingut (sota la capçalera) */
+.app-shell{height:100vh;min-height:0;overflow:hidden}
+.main-area{height:100vh;min-height:0}
+.main-scroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
