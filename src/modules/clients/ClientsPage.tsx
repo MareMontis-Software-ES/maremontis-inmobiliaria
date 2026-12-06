@@ -4,6 +4,7 @@
 //  · es tanca amb la X (avisa si hi ha canvis sense gravar)
 //  · les fitxes es mantenen encara que es canviï d'apartat del menú
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { List, Plus, Save, Users, X } from "lucide-react";
 import { emptyClient, findDuplicates, getClient, isAccountCodeTaken, isClientCodeTaken, listClients, saveClient, setClientStatus } from "../../data/clients";
 import { listResponsibles } from "../../data/lookups";
@@ -43,9 +44,11 @@ interface Props {
   setQuery: (q: string) => void;
   canWrite: boolean;
   userId?: string;
+  shown: boolean;              // false = s'està en un altre apartat: només es veu la barra de pestanyes
+  onShow: () => void;          // tornar a l'apartat Clients en clicar una pestanya
 }
 
-export function ClientsPage({ view, query, setQuery, canWrite, userId }: Props) {
+export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, onShow }: Props) {
   const [clients, setClients] = useState<ClientSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
@@ -57,6 +60,9 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId }: Props) 
     } catch { return []; }
   });
   const [active, setActive] = useState<string>("list");
+  // La barra de pestanyes es dibuixa a la capçalera (Shell), fora de la zona que es desplaça
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => { setSlot(document.getElementById("open-tabs-slot")); }, []);
 
   const reloadList = () => {
     setLoading(true);
@@ -97,6 +103,8 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId }: Props) 
     if (active === key) setActive(rest[i]?.key || rest[i - 1]?.key || "list");
   }
 
+  const show = (key: string) => { setActive(key); onShow(); };
+
   const patchTab = (key: string, p: Partial<OpenTab>) => setTabs(prev => prev.map(t => (t.key === key ? { ...t, ...p } : t)));
 
   // Ordres que arriben de la resta del programa
@@ -112,18 +120,19 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId }: Props) 
 
   return (
     <div className="clients-tabs-host">
-      <nav className="open-tabs" aria-label="Fitxes obertes">
-        <button className={"open-tab list-tab" + (active === "list" ? " on" : "")} onClick={() => setActive("list")}><List size={15} /> Llista de clients</button>
+      {slot && createPortal(<nav className="open-tabs" aria-label="Fitxes obertes">
+        <button className={"open-tab list-tab" + (shown && active === "list" ? " on" : "")} onClick={() => show("list")}><List size={15} /> Llista de clients</button>
         {tabs.map(t => (
-          <div key={t.key} className={"open-tab" + (active === t.key ? " on" : "")} title={t.name}>
-            <button className="open-tab-label" onClick={() => setActive(t.key)}>{t.dirty && <i className="dirty-dot" title="Canvis sense gravar" />}{t.name}</button>
+          <div key={t.key} className={"open-tab" + (shown && active === t.key ? " on" : "")} title={t.name}>
+            <button className="open-tab-label" onClick={() => show(t.key)}>{t.dirty && <i className="dirty-dot" title="Canvis sense gravar" />}{t.name}</button>
             <button className="open-tab-x" aria-label={`Tancar ${t.name}`} title="Tancar" onClick={() => close(t.key)}><X size={13} /></button>
           </div>
         ))}
-        {canWrite && <button className="open-tab add" title="Alta de client" onClick={() => open(null)}><Plus size={15} /></button>}
+        {canWrite && <button className="open-tab add" title="Alta de client" onClick={() => { open(null); onShow(); }}><Plus size={15} /></button>}
         {tabs.length > 1 && <button className="open-tab close-all" title="Tancar totes les fitxes" onClick={() => { if (!tabs.some(t => t.dirty) || window.confirm("Hi ha fitxes amb canvis sense gravar. Tancar-les totes?")) { setTabs([]); setActive("list"); } }}>Tancar totes</button>}
-      </nav>
+      </nav>, slot)}
 
+      <div style={{ display: shown ? undefined : "none" }}>
       <div style={{ display: active === "list" ? undefined : "none" }}>
         {listError && <div className="work-area"><Notice kind="error">No s'han pogut carregar els clients: {listError}</Notice></div>}
         <ClientList clients={clients} query={query} setQuery={setQuery} canWrite={canWrite} loading={loading}
@@ -147,6 +156,7 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId }: Props) 
           />
         </div>
       ))}
+      </div>
     </div>
   );
 }

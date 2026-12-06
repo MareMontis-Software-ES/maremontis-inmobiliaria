@@ -284,6 +284,10 @@
 .open-tab-x:hover{background:#d6cfbf;color:#b0391f}
 .dirty-dot{width:8px;height:8px;border-radius:50%;background:#c28b38;flex:0 0 auto}
 .clients-tabs-host .list-view{padding-top:16px}
+/* La barra de pestanyes viu sota la capçalera, fora de la zona que es desplaça: sempre visible */
+#open-tabs-slot{flex-shrink:0}
+#open-tabs-slot .open-tabs{position:static}
+.main-scroll .ficha-head{--open-tabs-h:0px}
 
 /* --- Estadístiques i llistats a mida --- */
 .stats-page{padding-bottom:24px}
