@@ -55,6 +55,7 @@ export interface KeyRow {
   id: string; property_id: string; finca: string; admin_number: number; client_id: string | null; client_name: string;
   delivered_at: string; delivered_to: string; delivered_by: string; reason: string; observations: string;
   expected_return: string; returned_at: string; overdue: boolean;
+  industrial_id: string; delivered_to_other: string;   // valors guardats (per poder-los modificar)
 }
 
 export async function listAllKeys(): Promise<KeyRow[]> {
@@ -74,6 +75,7 @@ export async function listAllKeys(): Promise<KeyRow[]> {
       delivered_at: s(k.delivered_at), delivered_to: s(k.industrials?.name || k.delivered_to), delivered_by: s(k.profiles?.full_name),
       reason: s(k.reason), observations: s(k.observations), expected_return: s(k.expected_return), returned_at: s(k.returned_at),
       overdue: !k.returned_at && k.expected_return < today,
+      industrial_id: s(k.delivered_to_industrial_id), delivered_to_other: s(k.delivered_to),
     };
   });
 }

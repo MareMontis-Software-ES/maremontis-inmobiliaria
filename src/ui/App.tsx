@@ -138,11 +138,12 @@ export default function App() {
   const isOpen = (s: Section) => openTabs.some(t => t.s === s);
   const show = (s: Section) => ({ display: section === s ? undefined : "none" });
   const canWriteIn = (s: Section) => can(s === "Inici" ? "Clients" : s);
-  const openClient = (id: string, tab?: ClientTab) => { setSection("Clients"); setClientView({ mode: "detail", id, tab }); };
+  // Obrir una fitxa de client no obre la pestanya «Llista de clients»
+  const openClient = (id: string, tab?: ClientTab) => { setClientListActive(false); setSection("Clients"); setClientView({ mode: "detail", id, tab }); };
   // Tot gira al voltant del client: una finca s'obre dins la fitxa del seu titular principal
   const openProperty = async (id: string) => {
     const clientId = await mainClientOf(id).catch(() => null);
-    if (clientId) { setSection("Clients"); setClientView({ mode: "detail", id: clientId, propertyId: id, tab: "finca" }); }
+    if (clientId) { setClientListActive(false); setSection("Clients"); setClientView({ mode: "detail", id: clientId, propertyId: id, tab: "finca" }); }
     else window.alert("Aquesta finca no té cap titular assignat.");
   };
 
@@ -172,7 +173,7 @@ export default function App() {
       }), tabSlot)}
       {/* Les fitxes de client també són pestanyes de la mateixa barra */}
       <ClientsPage view={clientView} setView={setClientView} query={query} setQuery={setQuery} canWrite={can("Clients")} userId={session.user.id}
-        shown={section === "Clients"} onShow={() => setSection("Clients")} onListActive={setClientListActive} />
+        shown={section === "Clients"} onShow={list => { setClientListActive(list); setSection("Clients"); }} onListActive={setClientListActive} />
       {/* Cada apartat obert es manté carregat mentre té pestanya (no perd el que s'hi estava fent) */}
       {allowed("Inici") && <div style={show("Inici")}>
         <Dashboard canWrite={canWriteIn("Inici")} userName={profile?.full_name?.split(" ")[0] || ""} onNavigate={go} onOpenClient={openClient} onOpenProperty={openProperty} />

@@ -47,7 +47,7 @@ interface Props {
   canWrite: boolean;
   userId?: string;
   shown: boolean;              // false = s'està en un altre apartat: només es veu la barra de pestanyes
-  onShow: () => void;          // tornar a l'apartat Clients en clicar una pestanya
+  onShow: (list: boolean) => void; // tornar a l'apartat Clients en clicar una pestanya (list = es mostra la llista)
   onListActive: (on: boolean) => void; // avisa si es veu la llista (pestanya «Clients» de la barra)
 }
 
@@ -107,7 +107,7 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, on
     if (active === key) setActive(rest[i]?.key || rest[i - 1]?.key || "list");
   }
 
-  const show = (key: string) => { setActive(key); onShow(); };
+  const show = (key: string) => { setActive(key); onShow(key === "list"); };
 
   const patchTab = (key: string, p: Partial<OpenTab>) => setTabs(prev => prev.map(t => (t.key === key ? { ...t, ...p } : t)));
 
@@ -131,7 +131,7 @@ export function ClientsPage({ view, query, setQuery, canWrite, userId, shown, on
             <button className="open-tab-x" aria-label={`Tancar ${t.name}`} title="Tancar" onClick={() => close(t.key)}><X size={13} /></button>
           </div>
         ))}
-        {canWrite && <button className="open-tab add" style={{ order: 1e6 }} title="Alta de client" onClick={() => { open(null); onShow(); }}><Plus size={15} /></button>}
+        {canWrite && <button className="open-tab add" style={{ order: 1e6 }} title="Alta de client" onClick={() => { open(null); onShow(false); }}><Plus size={15} /></button>}
         {tabs.length > 1 && <button className="open-tab close-all" style={{ order: 1e6 + 1 }} title="Tancar totes les fitxes de clients" onClick={() => { if (!tabs.some(t => t.dirty) || window.confirm("Hi ha fitxes amb canvis sense gravar. Tancar-les totes?")) { setTabs([]); setActive("list"); } }}>Tancar totes</button>}
       </>, slot)}
 
