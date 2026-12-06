@@ -359,6 +359,11 @@ export async function updateKeyMove(id: string, f: { delivered_at: string; indus
   if (error) throw error;
 }
 
+export async function deleteKeyMove(id: string) {
+  const { error } = await supabase.from("admi_key_movements").delete().eq("id", id);
+  if (error) throw error;
+}
+
 export async function returnKey(id: string, date: string | null) {
   const { error } = await supabase.from("admi_key_movements").update({ returned_at: date }).eq("id", id);
   if (error) throw error;

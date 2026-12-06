@@ -185,7 +185,7 @@ export default function App() {
         <AlertsPage canWrite={canWriteIn("Alertes")} userId={session.user.id} onOpenClient={openClient} />
       </div>}
       {isOpen("Claus") && allowed("Claus") && <div style={show("Claus")}>
-        <KeysPage canWrite={canWriteIn("Claus")} userId={session.user.id} onOpenClient={openClient} />
+        <KeysPage canWrite={canWriteIn("Claus")} canDelete={canDelete("Claus")} userId={session.user.id} onOpenClient={openClient} />
       </div>}
       {isOpen("Incidències") && allowed("Incidències") && <div style={show("Incidències")}>
         <div className="work-area list-view">
